@@ -122,7 +122,8 @@ const clubs=[{n:'Club démo',v:'Annecy',a:'Vélo route'},
  {n:'Cyclotouristes Aixois',v:'Aix-les-Bains',a:'Vélo route',u:'https://www.pass-education.fr/mon-projet-de-classe/vtt-savoie/'},
  {n:'Corsuet Bike Center',v:'Aix-les-Bains',a:'VTT',u:'https://www.pass-education.fr/mon-projet-de-classe/vtt-savoie/'},
  {n:'La Motte Servolex Cyclisme',v:'La Motte-Servolex',a:'Vélo route',u:'https://www.pass-education.fr/mon-projet-de-classe/vtt-savoie/'}];
-let mine=load('clubs',[]);
+let mine=load('clubs',[]),qc='';
+const simple=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[-’']/g,' ');
 const villes={Annecy:[45.899,6.129],'Chambéry':[45.564,5.917],'Saint-Jorioz':[45.832,6.163],'Aix-les-Bains':[45.692,5.909],'Challes-les-Eaux':[45.545,5.984],'La Motte-Servolex':[45.597,5.877],'Montpellier':[43.611,3.877],'Grabels':[43.649,3.8],'Saint-Georges-d’Orques':[43.612,3.781],'Saint-Clément-de-Rivière':[43.683,3.843],'Sainte-Croix-de-Quintillargues':[43.755,3.907],'Saint-Mathieu-de-Tréviers':[43.766,3.866],'Gujan-Mestras':[44.636,-1.067]};
 const dist=r=>{const R=Math.PI/180,[a,b]=r.c||villes[r.v],[c,d]=pos;return Math.round(12742*Math.asin(Math.sqrt(Math.sin((a-c)*R/2)**2+Math.cos(a*R)*Math.cos(c*R)*Math.sin((b-d)*R/2)**2)))};
 let sorties=load('sorties',[{id:'demo',r:"Tour du lac (exemple)",q:"2026-12-19T09:00",c:"Club démo",par:"Alex"}]);
@@ -250,9 +251,11 @@ function card(s){const t=new Date(s.q),on=joined.includes(s.id);return `<div cla
 }
 function listClubs(){
  const prochaines=sorties.filter(s=>mine.includes(s.c));
- $('club').innerHTML='<h2>Les clubs</h2><p class="sub">Clubs trouvés sur internet, non partenaires de Départ. À vérifier auprès d’eux.</p><button id="geoc">'+(pos?'📍 Du plus proche au plus loin':'📍 Voir les clubs près de moi')+'</button>'+[...clubs].sort((x,y)=>pos?dist(x)-dist(y):0).map(c=>`<div class="c"><h3>${c.n}</h3><div class="sub">${c.a} · ${c.v}${pos?` · à ${dist(c)} km de toi`:''}</div>
+ $('club').innerHTML='<h2>Les clubs</h2><p class="sub">Clubs trouvés sur internet, non partenaires de Départ. À vérifier auprès d’eux.</p><button id="geoc">'+(pos?'📍 Du plus proche au plus loin':'📍 Voir les clubs près de moi')+'</button><input id="qc" type="search" placeholder="Chercher un club, une ville, une activité" value="'+esc(qc)+'"><p id="aucun" hidden>Aucun club trouvé.</p>'+[...clubs].sort((x,y)=>pos?dist(x)-dist(y):0).map(c=>`<div class="c" data-q="${simple(c.n+' '+c.v+' '+c.a)}"><h3>${c.n}</h3><div class="sub">${c.a} · ${c.v}${pos?` · à ${dist(c)} km de toi`:''}</div>
   ${c.u?`<div class="liens"><a target="_blank" rel="noopener" href="${c.u}">Source</a></div>`:''}<div class="btns"><button data-club="${c.n}" class="${mine.includes(c.n)?'on':''}">${mine.includes(c.n)?'Quitter':'Rejoindre'}</button></div></div>`).join('')
   +'<h2>Leurs sorties</h2>'+(prochaines.map(card).join('')||'<p>Rejoins un club pour voir ses sorties.</p>');
+ const filtre=()=>{qc=$('qc').value;let n=0;$('club').querySelectorAll('[data-q]').forEach(d=>{d.hidden=!d.dataset.q.includes(simple(qc).trim());if(!d.hidden)n++});$('aucun').hidden=n>0};
+ $('qc').oninput=filtre; filtre();
  $('geoc').onclick=()=>{const ko=()=>$('geoc').textContent='Position indisponible : autorise la localisation';
   if(!navigator.geolocation)return ko(); $('geoc').textContent='Localisation…';
   navigator.geolocation.getCurrentPosition(p=>{pos=[p.coords.latitude,p.coords.longitude];listClubs()},ko,{timeout:10000})};
