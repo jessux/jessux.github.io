@@ -370,7 +370,7 @@ function roadBook(wp, loop) {
 }
 
 /* ---------- personnes, abonnements, codes de partage ---------- */
-const APP_URL = location.origin + location.pathname;
+const APP_URL = window.__native ? 'https://jessux.github.io/depart-test/' : location.origin + location.pathname;
 const nm = id => (pseudos[id] && pseudos[id].pseudo) || 'Anonyme';
 const hasProfile = () => !!(me && pseudos[me] && pseudos[me].pseudo);
 const initials = s => String(s || '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '?';
@@ -926,7 +926,7 @@ function defiDraw(c, t, d) {
   txt(nf(d.km * e, d.km < 20 ? 1 : 0) + ' km', 400, 'bold 150px', '#E8501A');
   txt(d.sub, 480, 'bold 42px', '#ECEAE4'); if (d.line) txt(d.line, 545, '34px', '#A7ADB5');
   if (t > 2.5) txt(d.phrase, 650, 'bold ' + Math.round(56 + 4 * Math.sin(t * 8)) + 'px', '#fff');
-  txt(location.host + location.pathname.replace(/\/$/, ''), 1230, '28px', '#A7ADB5');
+  txt(APP_URL.replace(/^https?:\/\//, '').replace(/\/$/, ''), 1230, '28px', '#A7ADB5');
 }
 function defiData(key) {
   const who = hasProfile() ? nm(me) : 'Un sportif', PH = { course: 'Tu cours plus vite ? 👟', trail: 'Tu grimpes mieux ? ⛰️', rando: 'Tu me suis ? 🥾', marche: 'On marche ensemble ? 🚶', route: 'Tu prends ma roue ? 🚴', gravel: 'Tu me suis dans les cailloux ? 🪨', vtt: 'Tu passes aussi ? 🌲', cx: 'Tu passes aussi ? 🌲' };
@@ -951,6 +951,7 @@ async function defiOpen(key) {
   box.querySelector('#defiMsg').textContent = 'Prêt ! Choisissez WhatsApp ou une autre appli.';
   const b = box.querySelector('#defiSend'); b.disabled = false;
   b.onclick = async () => { const text = `${d.who} te défie sur Départ ! ${APP_URL}`;
+    try { if (await window.__shareFile(file, text)) return; } catch (e) {}
     if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], text }); } catch (e) {} return; }
     const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click(); toast('Film téléchargé : joignez-le dans WhatsApp'); };
 }

@@ -131,6 +131,22 @@
     return { text: `${pick(HI)} Voilà ${r.parcours.length > 1 ? 'mes ' + r.parcours.length + ' idées' : 'mon idée'}${r.centre ? ' autour de ' + r.centre : ''}${widened} :\n${lines.join('\n')}\nDurées estimées avec des allures types. ${pick(['Le canapé peut attendre.', 'Les excuses, elles, restent à la maison.', 'Pense à la gourde !', 'Le coyote n\'a qu\'à bien se tenir.'])}\nPARCOURS: ${r.parcours.map(p => p.id).join(',')}` };
   }
 
+  /* ---------- appli Android (Capacitor) : voix et partage natifs ---------- */
+  const P = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() ? window.Capacitor.Plugins : null;
+  window.__native = !!P;
+  if (P && P.TextToSpeech) {
+    window.SpeechSynthesisUtterance = function (text) { this.text = text; this.lang = 'fr-FR'; this.rate = 1; };
+    window.speechSynthesis = { getVoices: () => [], cancel() { P.TextToSpeech.stop().catch(() => {}); },
+      speak(u) { u.onstart && u.onstart(); P.TextToSpeech.speak({ text: u.text, lang: 'fr-FR', rate: 1.0, category: 'playback' }).then(() => u.onend && u.onend(), () => u.onerror && u.onerror()); } };
+  }
+  window.__shareFile = async (file, text) => {
+    if (!P || !P.Filesystem || !P.Share) return false;
+    const data = await new Promise(r => { const f = new FileReader(); f.onload = () => r(String(f.result).split(',')[1]); f.readAsDataURL(file); });
+    const w = await P.Filesystem.writeFile({ path: file.name, data, directory: 'CACHE' });
+    await P.Share.share({ text, files: [w.uri], dialogTitle: 'Partager' }); return true;
+  };
+  downloads.save = (orig => async o => { const b = o.data instanceof Blob ? o.data : new Blob([o.data]); if (await window.__shareFile(new File([b], o.filename), o.filename).catch(() => false)) return; return orig(o); })(downloads.save);
+
   const services = { db: async () => { await seeded; return db; }, user: async () => user, downloads: async () => downloads, dictation: async () => makeDictation(), tts: async () => makeTts(), sample: async () => localBip };
   window.claude = { use: n => services[n] ? services[n]() : Promise.reject(new Error('indisponible')) };
 })();

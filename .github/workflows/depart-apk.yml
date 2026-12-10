@@ -1,0 +1,36 @@
+name: APK Départ
+on:
+  push:
+    paths: ['depart-test/**', '.github/workflows/depart-apk.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: Construire l'APK
+        run: |
+          mkdir app && cd app
+          npm init -y > /dev/null
+          npm i @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/filesystem@7 @capacitor/share@7 @capacitor-community/text-to-speech --legacy-peer-deps
+          mkdir www && cp ../depart-test/* www/
+          npx cap init "Départ" fr.depart.app --web-dir www
+          npx cap add android
+          sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#&\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />#' android/app/src/main/AndroidManifest.xml
+          grep -q ACCESS_FINE_LOCATION android/app/src/main/AndroidManifest.xml
+          npx cap sync android
+          cd android && ./gradlew assembleDebug --no-daemon -q
+          cp app/build/outputs/apk/debug/app-debug.apk ../../depart.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: depart-apk
+          name: Départ – APK de test
+          body: Appli Android de test de Départ. Téléchargez depart.apk sur le téléphone et autorisez l'installation depuis cette source.
+          files: depart.apk
+          make_latest: true
