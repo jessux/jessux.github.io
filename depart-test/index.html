@@ -93,7 +93,7 @@ const routes=[
  {n:"Crêtes du Semnoz (exemple)",a:"Trail",v:"Annecy",i:"18 km, 900 m D+",d:4,p:5},
  {n:"Semi des berges (exemple)",a:"Course à pied",v:"Annecy",i:"21 km, plat",d:2,p:4,o:1},
  {n:"Boucle des forêts (exemple)",a:"VTT",v:"Chambéry",i:"25 km, 600 m D+",d:3,p:4}];
-let me=load('me',null), joined=load('joined',[]), done=load('done',{});
+let me=load('me',null), joined=load('joined',[]), done=load('done',{}), dates=load('dates',{});
 for(const [n,i,t] of [['Vailhau’trail – La Murloise','18 km, 550 m D+','M60 90L100 55 140 70 190 20 240 50 290 30 340 80'],['Vailhau’trail – 8 km','8 km, 250 m D+','M120 80C150 20 220 100 250 50S290 30 280 80']])
  routes.push({n,a:'Trail',v:'Vailhauquès',i,t,o:1,e:'Épreuve annoncée le 21 mars 2027 · à vérifier, tracé illustratif'});
 routes.push(...load('mesRoutes',[]));
@@ -194,7 +194,7 @@ function dessine(c,t,d){
  const bx=60+600*((t/4)%1);x.font='90px system-ui';x.textAlign='center';x.save();x.translate(bx,1090-Math.abs(Math.sin(t*9))*18);x.scale(-1,1);x.fillText(d.ico,0,0);x.restore();
  txt('départ.',110,'bold 52px');txt(d.p+' te lance un défi !',220,'bold 46px');
  txt(Math.round(d.km*e)+' km',390,'bold 140px','#c2410c');txt(Math.round(d.dp*e)+' m de dénivelé',470,'bold 44px');
- txt(Math.round(d.n*e)+(d.n>1?' parcours faits':' parcours fait'),535,'38px');
+ txt(d.t||Math.round(d.n*e)+(d.n>1?' parcours faits':' parcours fait'),535,'38px');
  if(t>2.5)txt('Tu fais mieux ? 🔥',650,'bold '+Math.round(60+4*Math.sin(t*8))+'px');
  txt('jessux.github.io/depart-test',1220,'30px','#fff');
 }
@@ -215,11 +215,15 @@ async function defi(d){
 }
 function stats(){
  const L=routes.filter(r=>r.n in done),som=f=>Math.round(L.reduce((t,r)=>t+(f(r.i.split(', '))||0),0));
+ const detail=L.map(r=>`<div class="c"><h3>${r.n}</h3><div class="sub">${r.a} · ${r.v}${dates[r.n]?' · fait le '+new Date(dates[r.n]).toLocaleDateString('fr-FR'):''}${done[r.n]?' · '+smileys[done[r.n]-1]:''}</div><div class="sub">${r.i}</div><button data-un="${routes.indexOf(r)}">🎬 Partager cette sortie</button></div>`).join('');
  $('stat').innerHTML=`<h2>Mes statistiques</h2><div class="c"><div class="stats"><div><b>${L.length}</b><small>Parcours faits</small></div><div><b>${som(x=>parseFloat(x[0]))} km</b><small>Distance</small></div><div><b>${som(x=>parseFloat(x[1]))} m</b><small>Dénivelé +</small></div></div></div>`+(L.length?'':'<p>Touche « J\'ai fait ce parcours » après ta sortie.</p>')
   +`<button id="defi">🎬 Créer mon défi animé</button><canvas id="anim" width="720" height="1280" hidden></canvas><button id="env" hidden>Envoyer le défi</button>
-  <h2>Mes badges</h2><div class="badges">${badges(L)}</div>
+  ${L.length?'<h2>Mes sorties</h2>'+detail:''}<h2>Mes badges</h2><div class="badges">${badges(L)}</div>
   <h2>Mon profil</h2><div class="c"><input id="mp" maxlength="20" value="${esc(me.p)}"><input id="mg" type="number" min="15" max="99" value="${+me.g}"><button id="maj">Enregistrer</button><button id="eff" data-share="">Effacer mon profil</button></div>`;
  $('defi').onclick=()=>defi({p:me.p,n:L.length,km:som(x=>parseFloat(x[0])),dp:som(x=>parseFloat(x[1])),ico:L.some(r=>r.a.includes('Vélo')||r.a==='VTT')?'🚴':'🏃'});
+ $('stat').querySelectorAll('[data-un]').forEach(b=>b.onclick=()=>{const r=routes[b.dataset.un],[k,h]=r.i.split(', ');
+  $('anim').scrollIntoView({block:'center'});
+  defi({p:me.p,n:1,t:r.n,km:parseFloat(k)||0,dp:parseFloat(h)||0,ico:r.a.includes('Vélo')||r.a==='VTT'?'🚴':'🏃'});$('anim').scrollIntoView({block:'center'})});
  $('maj').onclick=()=>{const p=$('mp').value.trim(),g=+$('mg').value;if(!p||g<15||g>99)return alert('Pseudo et âge (15 à 99) requis');me={p,g};save('me',me);view();stats();$('maj').textContent='Enregistré ✓'};
  $('eff').onclick=()=>{if(!confirm('Effacer le profil et toutes les données sur ce téléphone ?'))return;try{localStorage.clear()}catch{}location.href=location.pathname};
 }
@@ -265,7 +269,7 @@ function listClubs(){
 $('app').onclick=$('club').onclick=async e=>{
  const {join,share,new:n,act:c,club,done:f,rate,like}=e.target.dataset;
  if(like){likes=likes.includes(like)?likes.filter(x=>x!==like):[...likes,like];save('likes',likes);return $('club').hidden?list():listClubs()}
- if(f){const k=routes[f].n;k in done?delete done[k]:done[k]=0;save('done',done);return list()}
+ if(f){const k=routes[f].n;if(k in done){delete done[k];delete dates[k]}else{done[k]=0;dates[k]=Date.now()}save('dates',dates);save('done',done);return list()}
  if(rate){const [i,k]=rate.split(':');done[routes[i].n]=+k;save('done',done);return list()}
  if(club){mine=mine.includes(club)?mine.filter(x=>x!==club):[...mine,club];save('clubs',mine);return listClubs()}
  if(c!==undefined){act=c;document.querySelectorAll('[data-act]').forEach(b=>b.className=b.dataset.act===c?'on':'');list()}
