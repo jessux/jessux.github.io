@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Départ – test</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
 :root{--ink:#111418;--mut:#6b7280;--line:#e8e9ec;--a:#e8531f}
 *{box-sizing:border-box}
@@ -44,6 +46,9 @@ nav button{background:none;border:0;border-radius:0}
 .imp{display:block;text-align:center;border:2px dashed #c9c3b4;border-radius:14px;padding:.8rem;margin:.6rem 0;cursor:pointer;font-weight:600}
 button.sel{background:#ffefe0;border-color:var(--a)}.btns button[data-rate]{background:#fff;border-color:var(--line);padding:.5rem 0;font-size:1.3rem}.btns button.sel{background:#ffefe0;border-color:var(--a)}
 nav button{padding:1rem .3rem;font-size:.82rem}
+#map{height:230px;border-radius:20px;margin:.8rem 0;z-index:0}
+.liens{display:flex;gap:1rem;align-items:center;margin:.5rem 0}.liens a,.liens button{width:auto;margin:0;padding:0;background:none;border:0;color:#2f7350;font:600 .85rem system-ui;text-decoration:none}
+.partage{display:block;text-align:center;background:#2f7350;color:#fff;border-radius:12px;padding:.75rem;font-weight:600;text-decoration:none}
 </style>
 <header><b>départ<i>.</i></b><span>Démo · données fictives</span></header>
 <div class="hero"><svg viewBox="0 0 400 190" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -64,7 +69,7 @@ nav button{padding:1rem .3rem;font-size:.82rem}
 <div class="c"><h3>Épreuve Pro</h3><div class="price">600 à 1 500 €</div><small>par an</small><br>En plus : statistiques agrégées et notifications aux inscrits.</div>
 <small>Tarifs indicatifs, à confirmer.</small></div>
 <label class="sub"><input type="checkbox" id="adm" style="width:auto"> Mode administrateur (démo)</label>
-<nav><button id="n1" class="on">Sorties</button><button id="n3">Mes clubs</button><button id="n4">Mes stats</button><button id="n2">Organisateurs</button></nav>
+<nav><button id="n1" class="on">Sorties</button><button id="n3">Mes clubs</button><button id="n4">Moi</button><button id="n2">Organisateurs</button></nav>
 <script>
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -78,7 +83,8 @@ const routes=[
 let me=load('me',null), joined=load('joined',[]), done=load('done',{});
 routes.push(...load('mesRoutes',[]));
 const smileys=['😌','🙂','😅','😰','🥵'];
-let act='',pos=null,admin=false;
+let act='',pos=null,admin=false,off=false,carte=null,calque=null;
+let likes=load('likes',[]);
 const clubs=[{n:'Club démo',v:'Annecy',a:'Vélo route'},{n:'Traileurs démo',v:'Annecy',a:'Trail'},{n:'VTT démo',v:'Chambéry',a:'VTT'}];
 let mine=load('clubs',[]);
 const villes={Annecy:[45.899,6.129],'Chambéry':[45.564,5.917]};
@@ -95,9 +101,10 @@ function view(){
   <button id="ok">Continuer</button></div>`;
   $('ok').onclick=()=>{const p=$('p').value.trim(),g=+$('g').value;if(p&&g>=15&&g<=99){me={p,g};save('me',me);view()}else alert('Pseudo et âge (15 à 99) requis')};return}
  $('app').innerHTML=`<h2>Où sors-tu, ${esc(me.p)} ?</h2><div><div class="chips">${['',...new Set(routes.map(r=>r.a))].map(a=>`<button data-act="${a}" class="${a===act?'on':''}">${({'':'✨ Tout','Vélo route':'🚴','Trail':'⛰️','Course à pied':'🏃','VTT':'🚵'})[a]}${a?' '+a:''}</button>`).join('')}</div>
-  <button id="geo">📍 Autour de moi</button><input id="v" placeholder="Ville (ex. Annecy)"></div>
-  <label class="imp">＋ Ajouter mon parcours (fichier GPX)<input type="file" id="gpx" accept=".gpx" hidden></label><h2>Sorties</h2><div id="s"></div><h2>Parcours</h2><div id="r"></div>`;
- $('v').oninput=list; $('gpx').onchange=importGpx; list();
+  <button id="geo">📍 Autour de moi</button><input id="v" placeholder="Ville ou nom de parcours"><label class="sub"><input type="checkbox" id="off" style="width:auto"> Parcours officiels uniquement</label></div>
+  <label class="imp">＋ Ajouter mon parcours (fichier GPX)<input type="file" id="gpx" accept=".gpx" hidden></label><div id="map"></div><h2>Sorties</h2><div id="s"></div><h2>Parcours</h2><div id="r"></div>`;
+ $('off').checked=off; $('off').onchange=e=>{off=e.target.checked;list()};
+ if(carte){carte.remove();carte=null} $('v').oninput=list; $('gpx').onchange=importGpx; list();
  $('geo').onclick=()=>{const b=$('geo'),ko=()=>b.textContent='Position indisponible : saisis une ville';
   if(!navigator.geolocation)return ko(); b.textContent='Localisation…';
   navigator.geolocation.getCurrentPosition(p=>{pos=[p.coords.latitude,p.coords.longitude];b.textContent='📍 Triés du plus proche au plus loin';list()},ko,{timeout:10000})};
@@ -123,23 +130,39 @@ async function importGpx(e){
 }
 function stats(){
  const L=routes.filter(r=>r.n in done),som=f=>Math.round(L.reduce((t,r)=>t+(f(r.i.split(', '))||0),0));
- $('stat').innerHTML=`<h2>Mes statistiques</h2><div class="c"><div class="stats"><div><b>${L.length}</b><small>Parcours faits</small></div><div><b>${som(x=>parseFloat(x[0]))} km</b><small>Distance</small></div><div><b>${som(x=>parseFloat(x[1]))} m</b><small>Dénivelé +</small></div></div></div>`+(L.length?'':'<p>Touche « J\'ai fait ce parcours » après ta sortie.</p>');
+ $('stat').innerHTML=`<h2>Mes statistiques</h2><div class="c"><div class="stats"><div><b>${L.length}</b><small>Parcours faits</small></div><div><b>${som(x=>parseFloat(x[0]))} km</b><small>Distance</small></div><div><b>${som(x=>parseFloat(x[1]))} m</b><small>Dénivelé +</small></div></div></div>`+(L.length?'':'<p>Touche « J\'ai fait ce parcours » après ta sortie.</p>')
+  +`<a class="partage" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`Mon bilan Départ : ${L.length} parcours, ${som(x=>parseFloat(x[0]))} km, ${som(x=>parseFloat(x[1]))} m D+`)}">Partager sur WhatsApp</a>
+  <h2>Mon profil</h2><div class="c"><input id="mp" maxlength="20" value="${esc(me.p)}"><input id="mg" type="number" min="15" max="99" value="${+me.g}"><button id="maj">Enregistrer</button><button id="eff" data-share="">Effacer mon profil</button></div>`;
+ $('maj').onclick=()=>{const p=$('mp').value.trim(),g=+$('mg').value;if(!p||g<15||g>99)return alert('Pseudo et âge (15 à 99) requis');me={p,g};save('me',me);view();stats();$('maj').textContent='Enregistré ✓'};
+ $('eff').onclick=()=>{if(!confirm('Effacer le profil et toutes les données sur ce téléphone ?'))return;try{localStorage.clear()}catch{}location.href=location.pathname};
+}
+function plan(rs){
+ if(!window.L){$('map').hidden=true;return}
+ if(!carte){carte=L.map('map',{scrollWheelZoom:false});L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(carte);calque=L.layerGroup().addTo(carte)}
+ calque.clearLayers();
+ const pts=rs.map((r,i)=>{const [a,b]=r.c||villes[r.v],q=[a+(r.c?0:i*.008),b+(r.c?0:i*.008)];
+  L.circleMarker(q,{radius:8,color:'#fff',fillColor:r.o?'#111418':'#e8531f',fillOpacity:1}).bindPopup(r.n).addTo(calque);return q});
+ if(pos){L.circleMarker(pos,{radius:7,color:'#fff',fillColor:'#1f5fa8',fillOpacity:1}).addTo(calque);pts.push(pos)}
+ if(pts.length)carte.fitBounds(pts,{padding:[30,30],maxZoom:12,animate:false});else carte.setView([45.75,6],9,{animate:false});
 }
 function list(){
  const a=act, v=$('v').value.trim().toLowerCase();
- const rs=routes.filter(r=>(!a||r.a===a)&&r.v.toLowerCase().includes(v));
+ const rs=routes.filter(r=>(!a||r.a===a)&&(r.v+' '+r.n).toLowerCase().includes(v)&&(!off||r.o));
  if(pos)rs.sort((x,y)=>dist(x)-dist(y));
  $('r').innerHTML=rs.map(r=>{const i=routes.indexOf(r),[km,dp]=r.i.split(', ');return `<div class="c">${trace(i)}${r.o?'<span class="o">Parcours officiel (démo)</span>':''}
   <h3>${r.n}</h3><div class="sub">${r.a} · ${r.v}${pos?` · à ${dist(r)} km de toi`:''}</div>
   <div class="stats"><div><b>${km}</b><small>Distance</small></div><div><b>${dp}</b><small>Relief</small></div>${r.d?`<div><b>${r.d}/5</b><small>Difficulté</small></div><div><b>${r.p}/5</b><small>Paysage</small></div>`:''}</div>
+  <div class="liens">${(([a,b])=>`<a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${a},${b}">Google Maps</a><a target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat=${a}&mlon=${b}#map=14/${a}/${b}">OpenStreetMap</a>`)(r.c||villes[r.v])}</div>
   <button data-done="${i}" class="${r.n in done?'on':''}">${r.n in done?'Fait ✓ (annuler)':"J'ai fait ce parcours"}</button>${r.n in done?`<div class="sub">Difficile ?</div><div class="btns">${smileys.map((e,k)=>`<button data-rate="${i}:${k+1}" class="${done[r.n]===k+1?'sel':''}" aria-label="Difficulté ${k+1} sur 5">${e}</button>`).join('')}</div>`:''}
   ${admin?`<select id="k${i}"><option value="">Sortie libre</option>${clubs.map(c=>`<option>${c.n}</option>`).join('')}</select><input type="datetime-local" id="d${i}"><button data-new="${i}">Créer la sortie</button>`:''}</div>`}).join('')||'<p>Aucun parcours.</p>';
  $('s').innerHTML=sorties.filter(s=>rs.some(r=>r.n===s.r)||(!a&&!v&&!routes.some(r=>r.n===s.r))).map(card).join('')||'<p>Aucune sortie.</p>';
+ plan(rs);
 }
 function card(s){const t=new Date(s.q),on=joined.includes(s.id);return `<div class="c"><div class="row"><div class="date"><b>${t.getDate()}</b><small>${t.toLocaleString('fr-FR',{month:'short'})}</small></div>
   <div class="grow"><h3>${esc(s.r)}</h3><div class="sub">${t.toLocaleString('fr-FR',{hour:'2-digit',minute:'2-digit'})} · ${esc(s.c||'Sortie libre')} · par ${esc(s.par)}</div></div></div>
   <div class="btns"><button data-join="${esc(s.id)}" class="${on?'on':''}">${on?'Inscrit ✓ (annuler)':'Je viens'}</button>
-  <button data-share="${esc(s.id)}">Partager</button></div></div>`
+  <button data-share="${esc(s.id)}">Partager</button></div>
+  <div class="liens"><button data-like="${esc(s.id)}">${likes.includes(s.id)?'♥ Aimée':'♡ J’aime'}</button><a target="_blank" rel="noopener" href="https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(s.r)}&dates=${s.q.replace(/[-:]/g,'')}00/${s.q.replace(/[-:]/g,'')}00&ctz=Europe/Paris">Ajouter à l’agenda</a></div></div>`
 }
 function listClubs(){
  const prochaines=sorties.filter(s=>mine.includes(s.c));
@@ -148,7 +171,8 @@ function listClubs(){
   +'<h2>Leurs sorties</h2>'+(prochaines.map(card).join('')||'<p>Rejoins un club pour voir ses sorties.</p>');
 }
 $('app').onclick=$('club').onclick=async e=>{
- const {join,share,new:n,act:c,club,done:f,rate}=e.target.dataset;
+ const {join,share,new:n,act:c,club,done:f,rate,like}=e.target.dataset;
+ if(like){likes=likes.includes(like)?likes.filter(x=>x!==like):[...likes,like];save('likes',likes);return $('club').hidden?list():listClubs()}
  if(f){const k=routes[f].n;k in done?delete done[k]:done[k]=0;save('done',done);return list()}
  if(rate){const [i,k]=rate.split(':');done[routes[i].n]=+k;save('done',done);return list()}
  if(club){mine=mine.includes(club)?mine.filter(x=>x!==club):[...mine,club];save('clubs',mine);return listClubs()}
