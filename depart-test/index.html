@@ -49,6 +49,14 @@ nav button{padding:1rem .3rem;font-size:.82rem}
 #map{height:230px;border-radius:20px;margin:.8rem 0;z-index:0}
 .liens{display:flex;gap:1rem;align-items:center;margin:.5rem 0}.liens a,.liens button{width:auto;margin:0;padding:0;background:none;border:0;color:#2f7350;font:600 .85rem system-ui;text-decoration:none}
 .partage{display:block;text-align:center;background:#2f7350;color:#fff;border-radius:12px;padding:.75rem;font-weight:600;text-decoration:none}
+.badges{display:grid;grid-template-columns:repeat(2,1fr);gap:.6rem}
+.badge{background:#fff;border-radius:16px;padding:.8rem;text-align:center;opacity:.5}.badge.ok{opacity:1;background:#ffefe0}
+.badge span{display:block;font-size:2rem}.badge b,.badge small{display:block}
+#bipb{position:fixed;right:max(1rem,calc(50% - 13rem));bottom:4.5rem;width:auto;border-radius:99px;background:var(--a);border:0;box-shadow:0 8px 20px #e8531f66;z-index:1000}
+#bip{position:fixed;left:1rem;right:1rem;bottom:4rem;max-width:26rem;margin:auto;z-index:1001}
+#fil{max-height:45vh;overflow:auto}.msg{background:#f3f1ea;border-radius:14px;padding:.6rem .8rem;margin:.5rem 0}.msg.moi{background:#2f7350;color:#fff;margin-left:2rem}
+#bip .row button{width:auto}
+body{padding-bottom:9rem}
 </style>
 <header><b>départ<i>.</i></b><span>Démo · données fictives</span></header>
 <div class="hero"><svg viewBox="0 0 400 190" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -69,6 +77,10 @@ nav button{padding:1rem .3rem;font-size:.82rem}
 <div class="c"><h3>Épreuve Pro</h3><div class="price">600 à 1 500 €</div><small>par an</small><br>En plus : statistiques agrégées et notifications aux inscrits.</div>
 <small>Tarifs indicatifs, à confirmer.</small></div>
 <label class="sub"><input type="checkbox" id="adm" style="width:auto"> Mode administrateur (démo)</label>
+<button id="bipb">💨 Bip bip</button>
+<div id="bip" class="c" hidden><div class="row"><h3 class="grow">💨 Bip bip</h3><button id="bipx" aria-label="Fermer">✕</button></div>
+<div id="fil"><div class="msg">Que cherches-tu ? Ex. « trail facile à Annecy » ou « vélo 40 km ».</div></div>
+<div class="row"><input id="q" placeholder="Ta demande"><button id="go">OK</button></div></div>
 <nav><button id="n1" class="on">Sorties</button><button id="n3">Mes clubs</button><button id="n4">Moi</button><button id="n2">Organisateurs</button></nav>
 <script>
 const $=id=>document.getElementById(id);
@@ -128,10 +140,29 @@ async function importGpx(e){
  if(!['Vélo route','Trail','Course à pied','VTT'].includes(r.a))r.a='Trail';
  mes.push(r);save('mesRoutes',mes);routes.push(r);view();
 }
+const badges=L=>{const km=L.reduce((t,r)=>t+(parseFloat(r.i)||0),0),dp=L.reduce((t,r)=>t+(parseFloat(r.i.split(', ')[1])||0),0);
+ return [['👟','Premier départ',L.length,1],['🔁','Habitué',L.length,3],['🛣️','100 km',km,100],['⛰️','1 000 m D+',dp,1000],['🎽','Multisport',new Set(L.map(r=>r.a)).size,3],['⭐','Officiel',L.filter(r=>r.o).length,1],['🤝','Esprit club',mine.length,1],['🗺️','Éclaireur',load('mesRoutes',[]).length,1]]
+ .map(([e,n,v,max])=>`<div class="badge ${v>=max?'ok':''}"><span>${e}</span><b>${n}</b><small>${v>=max?'Obtenu':Math.floor(v)+' / '+max}</small></div>`).join('')};
+function bip(q){
+ const t=q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+ const a=/trail/.test(t)?'Trail':/vtt/.test(t)?'VTT':/velo|route|rouler/.test(t)?'Vélo route':/cour|run|footing|semi/.test(t)?'Course à pied':'';
+ const km=+(t.match(/(\d+)\s*(km|k\b)/)||[])[1]||0, facile=/facile|tranquille|cool|plat/.test(t), dur=/difficile|dur\b|costaud|sportif/.test(t);
+ const ville=Object.keys(villes).find(v=>t.includes(v.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')));
+ const L=routes.filter(r=>(!a||r.a===a)&&(!ville||r.v===ville)&&(!facile||r.d<=2)&&(!dur||r.d>=3));
+ if(km)L.sort((x,y)=>Math.abs(parseFloat(x.i)-km)-Math.abs(parseFloat(y.i)-km));else if(pos)L.sort((x,y)=>dist(x)-dist(y));
+ return L.slice(0,3);
+}
+function ask(){
+ const q=$('q').value.trim(); if(!q)return;
+ const L=bip(q);
+ $('fil').insertAdjacentHTML('beforeend',`<div class="msg moi">${esc(q)}</div><div class="msg">${L.length?'Bip bip ! Je te propose :'+L.map(r=>`<br><b>${r.n}</b><br><small>${r.a} · ${r.i}</small>`).join(''):'Rien trouvé. Essaie une autre activité ou une autre ville.'}</div>`);
+ $('q').value=''; $('fil').scrollTop=1e6;
+}
 function stats(){
  const L=routes.filter(r=>r.n in done),som=f=>Math.round(L.reduce((t,r)=>t+(f(r.i.split(', '))||0),0));
  $('stat').innerHTML=`<h2>Mes statistiques</h2><div class="c"><div class="stats"><div><b>${L.length}</b><small>Parcours faits</small></div><div><b>${som(x=>parseFloat(x[0]))} km</b><small>Distance</small></div><div><b>${som(x=>parseFloat(x[1]))} m</b><small>Dénivelé +</small></div></div></div>`+(L.length?'':'<p>Touche « J\'ai fait ce parcours » après ta sortie.</p>')
   +`<a class="partage" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`Mon bilan Départ : ${L.length} parcours, ${som(x=>parseFloat(x[0]))} km, ${som(x=>parseFloat(x[1]))} m D+`)}">Partager sur WhatsApp</a>
+  <h2>Mes badges</h2><div class="badges">${badges(L)}</div>
   <h2>Mon profil</h2><div class="c"><input id="mp" maxlength="20" value="${esc(me.p)}"><input id="mg" type="number" min="15" max="99" value="${+me.g}"><button id="maj">Enregistrer</button><button id="eff" data-share="">Effacer mon profil</button></div>`;
  $('maj').onclick=()=>{const p=$('mp').value.trim(),g=+$('mg').value;if(!p||g<15||g>99)return alert('Pseudo et âge (15 à 99) requis');me={p,g};save('me',me);view();stats();$('maj').textContent='Enregistré ✓'};
  $('eff').onclick=()=>{if(!confirm('Effacer le profil et toutes les données sur ce téléphone ?'))return;try{localStorage.clear()}catch{}location.href=location.pathname};
@@ -189,6 +220,9 @@ const tab=t=>{if(t!=='pro'&&!me)t='app';
  if(t==='stat')stats();else if(t==='club')listClubs();else if(t==='app'&&me)list();scrollTo(0,0)};
 $('n1').onclick=()=>tab('app');$('n3').onclick=()=>tab('club');$('n4').onclick=()=>tab('stat');$('n2').onclick=()=>tab('pro');
 $('adm').onchange=e=>{admin=e.target.checked;if(me)list()};
+$('bipb').onclick=()=>{$('bip').hidden=!$('bip').hidden};
+$('bipx').onclick=()=>{$('bip').hidden=true};
+$('go').onclick=ask;$('q').onkeydown=e=>{if(e.key==='Enter')ask()};
 view();
 </script>
 </html>
