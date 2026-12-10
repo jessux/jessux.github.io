@@ -227,9 +227,12 @@ function card(s){const t=new Date(s.q),on=joined.includes(s.id);return `<div cla
 }
 function listClubs(){
  const prochaines=sorties.filter(s=>mine.includes(s.c));
- $('club').innerHTML='<h2>Les clubs</h2>'+clubs.map(c=>`<div class="c"><h3>${c.n}</h3><div class="sub">${c.a} · ${c.v}</div>
+ $('club').innerHTML='<h2>Les clubs</h2><button id="geoc">'+(pos?'📍 Du plus proche au plus loin':'📍 Voir les clubs près de moi')+'</button>'+[...clubs].sort((x,y)=>pos?dist(x)-dist(y):0).map(c=>`<div class="c"><h3>${c.n}</h3><div class="sub">${c.a} · ${c.v}${pos?` · à ${dist(c)} km de toi`:''}</div>
   <div class="btns"><button data-club="${c.n}" class="${mine.includes(c.n)?'on':''}">${mine.includes(c.n)?'Quitter':'Rejoindre'}</button></div></div>`).join('')
   +'<h2>Leurs sorties</h2>'+(prochaines.map(card).join('')||'<p>Rejoins un club pour voir ses sorties.</p>');
+ $('geoc').onclick=()=>{const ko=()=>$('geoc').textContent='Position indisponible : autorise la localisation';
+  if(!navigator.geolocation)return ko(); $('geoc').textContent='Localisation…';
+  navigator.geolocation.getCurrentPosition(p=>{pos=[p.coords.latitude,p.coords.longitude];listClubs()},ko,{timeout:10000})};
 }
 $('app').onclick=$('club').onclick=async e=>{
  const {join,share,new:n,act:c,club,done:f,rate,like}=e.target.dataset;
