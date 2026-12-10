@@ -57,6 +57,7 @@ nav button{padding:1rem .3rem;font-size:.82rem}
 #fil{max-height:45vh;overflow:auto}.msg{background:#f3f1ea;border-radius:14px;padding:.6rem .8rem;margin:.5rem 0}.msg.moi{background:#2f7350;color:#fff;margin-left:2rem}
 #bip .row button{width:auto}
 body{padding-bottom:9rem}
+#anim{display:block;width:70%;margin:.6rem auto;border-radius:20px}[hidden]{display:none!important}
 </style>
 <header><b>départ<i>.</i></b><span>Démo · données fictives</span></header>
 <div class="hero"><svg viewBox="0 0 400 190" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -158,12 +159,41 @@ function ask(){
  $('fil').insertAdjacentHTML('beforeend',`<div class="msg moi">${esc(q)}</div><div class="msg">${L.length?'Bip bip ! Je te propose :'+L.map(r=>`<br><b>${r.n}</b><br><small>${r.a} · ${r.i}</small>`).join(''):'Rien trouvé. Essaie une autre activité ou une autre ville.'}</div>`);
  $('q').value=''; $('fil').scrollTop=1e6;
 }
+function dessine(c,t,d){
+ const x=c.getContext('2d'),e=1-Math.pow(1-Math.min(t/2.5,1),3),txt=(m,y,f,col)=>{x.fillStyle=col||'#10323f';x.font=f+' system-ui,sans-serif';x.textAlign='center';x.fillText(m,360,y,660)};
+ const g=x.createLinearGradient(0,0,0,1280);g.addColorStop(0,'#8fd0e8');g.addColorStop(1,'#ffe3c2');x.fillStyle=g;x.fillRect(0,0,720,1280);
+ x.fillStyle='#ffb54d';x.beginPath();x.arc(590,220-40*e,60,0,7);x.fill();
+ const forme=(col,p)=>{x.fillStyle=col;x.beginPath();p.forEach(([a,b],i)=>i?x.lineTo(a,b):x.moveTo(a,b));x.lineTo(720,1280);x.lineTo(0,1280);x.fill()};
+ forme('#6f93a8',[[0,950],[170,760],[300,890],[460,700],[620,880],[720,820]]);forme('#2f7350',[[0,1010],[200,950],[420,1060],[720,960]]);
+ const bx=60+600*((t/4)%1);x.font='90px system-ui';x.textAlign='center';x.save();x.translate(bx,1090-Math.abs(Math.sin(t*9))*18);x.scale(-1,1);x.fillText(d.ico,0,0);x.restore();
+ txt('départ.',110,'bold 52px');txt(d.p+' te lance un défi !',220,'bold 46px');
+ txt(Math.round(d.km*e)+' km',390,'bold 140px','#c2410c');txt(Math.round(d.dp*e)+' m de dénivelé',470,'bold 44px');
+ txt(Math.round(d.n*e)+(d.n>1?' parcours faits':' parcours fait'),535,'38px');
+ if(t>2.5)txt('Tu fais mieux ? 🔥',650,'bold '+Math.round(60+4*Math.sin(t*8))+'px');
+ txt('jessux.github.io/depart-test',1220,'30px','#fff');
+}
+async function defi(d){
+ const b=$('defi'),c=$('anim');c.hidden=false;b.disabled=true;$('env').hidden=true;
+ const type=window.MediaRecorder&&c.captureStream&&['video/mp4','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));
+ let rec,parts=[],t0=performance.now();
+ if(type){rec=new MediaRecorder(c.captureStream(30),{mimeType:type});rec.ondataavailable=e=>parts.push(e.data);rec.start()}
+ b.textContent='Création en cours…';
+ await new Promise(fin=>{const f=now=>{const t=Math.max(0,(now-t0)/1000);dessine(c,t,d);t<5?requestAnimationFrame(f):fin()};requestAnimationFrame(f)});
+ let file;
+ if(rec){await new Promise(r=>{rec.onstop=r;rec.stop()});file=new File(parts,'defi-depart.'+(type.includes('mp4')?'mp4':'webm'),{type})}
+ else file=new File([await new Promise(r=>c.toBlob(r))],'defi-depart.png',{type:'image/png'});
+ b.disabled=false;b.textContent='🎬 Refaire l’animation';$('env').hidden=false;
+ $('env').onclick=async()=>{
+  if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file],text:'Je te défie sur Départ ! '+location.href.split('#')[0]})}catch{}return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();alert('Fichier téléchargé : joins-le dans WhatsApp.')};
+}
 function stats(){
  const L=routes.filter(r=>r.n in done),som=f=>Math.round(L.reduce((t,r)=>t+(f(r.i.split(', '))||0),0));
  $('stat').innerHTML=`<h2>Mes statistiques</h2><div class="c"><div class="stats"><div><b>${L.length}</b><small>Parcours faits</small></div><div><b>${som(x=>parseFloat(x[0]))} km</b><small>Distance</small></div><div><b>${som(x=>parseFloat(x[1]))} m</b><small>Dénivelé +</small></div></div></div>`+(L.length?'':'<p>Touche « J\'ai fait ce parcours » après ta sortie.</p>')
-  +`<a class="partage" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`Mon bilan Départ : ${L.length} parcours, ${som(x=>parseFloat(x[0]))} km, ${som(x=>parseFloat(x[1]))} m D+`)}">Partager sur WhatsApp</a>
+  +`<button id="defi">🎬 Créer mon défi animé</button><canvas id="anim" width="720" height="1280" hidden></canvas><button id="env" hidden>Envoyer le défi</button>
   <h2>Mes badges</h2><div class="badges">${badges(L)}</div>
   <h2>Mon profil</h2><div class="c"><input id="mp" maxlength="20" value="${esc(me.p)}"><input id="mg" type="number" min="15" max="99" value="${+me.g}"><button id="maj">Enregistrer</button><button id="eff" data-share="">Effacer mon profil</button></div>`;
+ $('defi').onclick=()=>defi({p:me.p,n:L.length,km:som(x=>parseFloat(x[0])),dp:som(x=>parseFloat(x[1])),ico:L.some(r=>r.a.includes('Vélo')||r.a==='VTT')?'🚴':'🏃'});
  $('maj').onclick=()=>{const p=$('mp').value.trim(),g=+$('mg').value;if(!p||g<15||g>99)return alert('Pseudo et âge (15 à 99) requis');me={p,g};save('me',me);view();stats();$('maj').textContent='Enregistré ✓'};
  $('eff').onclick=()=>{if(!confirm('Effacer le profil et toutes les données sur ce téléphone ?'))return;try{localStorage.clear()}catch{}location.href=location.pathname};
 }
