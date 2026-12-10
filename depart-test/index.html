@@ -99,6 +99,13 @@ const smileys=['😌','🙂','😅','😰','🥵'];
 let act='',pos=null,admin=false,off=false,carte=null,calque=null;
 let likes=load('likes',[]);
 const clubs=[{n:'Club démo',v:'Annecy',a:'Vélo route'},
+ {n:'Montpellier Languedoc Cyclisme',v:'Montpellier',a:'VTT et école de vélo',u:'https://www.jeveuxaider.gouv.fr/organisations/32020-montpellier-languedoc-cyclisme'},
+ {n:'Montpellier Métropole Cyclisme',v:'Montpellier',a:'Vélo route et VTT',u:'https://www.pass-education.fr/mon-projet-de-classe/vtt-herault/'},
+ {n:'Montpellier Start Running',v:'Montpellier',a:'Course à pied',u:'https://www.pass-education.fr/mon-projet-de-classe/athletisme-herault/'},
+ {n:'Trail City Run Montpellier',v:'Montpellier',a:'Trail',u:'https://www.pass-education.fr/mon-projet-de-classe/athletisme-herault/'},
+ {n:'VTT Club L’Avy',v:'Grabels',a:'VTT',u:'https://www.pass-education.fr/mon-projet-de-classe/vtt-herault/'},
+ {n:'UAGM Athlétisme',v:'Gujan-Mestras',a:'Course à pied et trail',u:'https://gotrail.run/fr/evenement/cross-sud-ouest-gujan-mestras'},
+ {n:'Gujan Mestras Cyclo',v:'Gujan-Mestras',a:'Vélo',u:'https://www.koifaire.com/aquitaine/gironde,33-d60/sports/cyclisme,vtt,sportif-313/'},
  {n:'Annecy Cyclisme Compétition',v:'Annecy',a:'Vélo route',u:'https://www.helloasso.com/associations/annecy-cyclisme-competition/evenements/stages-ete-2025-vtt-voile-catamaran'},
  {n:'Cyclo-Club Annecy-le-Vieux',v:'Annecy',a:'Vélo route',u:'https://www.pass-education.fr/mon-projet-de-classe/cyclisme-sur-route-haute-savoie/'},
  {n:'Annecy Mountain Bike Association',v:'Annecy',a:'VTT',u:'https://www.helloasso.com/associations/annecy-mountain-bike-association'},
@@ -112,7 +119,7 @@ const clubs=[{n:'Club démo',v:'Annecy',a:'Vélo route'},
  {n:'Corsuet Bike Center',v:'Aix-les-Bains',a:'VTT',u:'https://www.pass-education.fr/mon-projet-de-classe/vtt-savoie/'},
  {n:'La Motte Servolex Cyclisme',v:'La Motte-Servolex',a:'Vélo route',u:'https://www.pass-education.fr/mon-projet-de-classe/vtt-savoie/'}];
 let mine=load('clubs',[]);
-const villes={Annecy:[45.899,6.129],'Chambéry':[45.564,5.917],'Saint-Jorioz':[45.832,6.163],'Aix-les-Bains':[45.692,5.909],'Challes-les-Eaux':[45.545,5.984],'La Motte-Servolex':[45.597,5.877]};
+const villes={Annecy:[45.899,6.129],'Chambéry':[45.564,5.917],'Saint-Jorioz':[45.832,6.163],'Aix-les-Bains':[45.692,5.909],'Challes-les-Eaux':[45.545,5.984],'La Motte-Servolex':[45.597,5.877],'Montpellier':[43.611,3.877],'Grabels':[43.649,3.8],'Gujan-Mestras':[44.636,-1.067]};
 const dist=r=>{const R=Math.PI/180,[a,b]=r.c||villes[r.v],[c,d]=pos;return Math.round(12742*Math.asin(Math.sqrt(Math.sin((a-c)*R/2)**2+Math.cos(a*R)*Math.cos(c*R)*Math.sin((b-d)*R/2)**2)))};
 let sorties=load('sorties',[{id:'demo',r:"Tour du lac (exemple)",q:"2026-12-19T09:00",c:"Club démo",par:"Alex"}]);
 // Une sortie partagée voyage dans le lien : pas besoin de serveur
