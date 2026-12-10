@@ -1,7 +1,7 @@
 name: APK Départ
 on:
   push:
-    paths: ['depart-test/**', '.github/workflows/depart-apk.yml']
+    paths: ['depart-test/**', 'depart-app/**', '.github/workflows/depart-apk.yml']
   workflow_dispatch:
 permissions:
   contents: write
@@ -29,6 +29,8 @@ jobs:
           node -e "const f='capacitor.config.json',c=require('./'+f);c.server={url:'https://jessux.github.io/depart-test/',errorPath:'offline.html',androidScheme:'https'};require('fs').writeFileSync(f,JSON.stringify(c,null,2))"
           cat capacitor.config.json
           npx cap add android
+          cp -r ../depart-app/assets assets
+          npx -y @capacitor/assets generate --android --iconBackgroundColor '#12161C' --iconBackgroundColorDark '#12161C' --splashBackgroundColor '#12161C' --splashBackgroundColorDark '#12161C'
           sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#&\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />#' android/app/src/main/AndroidManifest.xml
           grep -q ACCESS_FINE_LOCATION android/app/src/main/AndroidManifest.xml
           npx cap sync android
