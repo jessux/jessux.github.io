@@ -142,6 +142,10 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
 [hidden]{display:none!important}
 #bipBtn{min-height:56px;padding:6px 18px 6px 10px;border-width:2px}#bipBtn .ic{font-size:28px}#bipBtn b{font-size:17px}#bipBtn small{font-size:11px}
 #bipBtn.mini{width:56px;height:56px;min-height:56px;padding:0;justify-content:center;border-radius:28px}#bipBtn.mini>span:last-child{display:none}#bipBtn.mini .ic{font-size:26px}
+.tmap{position:relative;overflow:hidden;aspect-ratio:320/176;background:var(--map)}.tmap img{position:absolute;max-width:none}
+.tsvg{position:absolute;inset:0;width:100%!important;height:100%!important}.tcopy{position:absolute;right:3px;bottom:1px;font-size:8px;color:#555;background:#fff9;padding:0 3px;border-radius:3px}
+.tile .th .tmap{height:110px;aspect-ratio:auto}
+@media (prefers-color-scheme:dark){.tmap img{filter:invert(1) hue-rotate(180deg) brightness(.95) contrast(.9)}}:root[data-theme=light] .tmap img{filter:none}
 #rmap.real{height:300px}#rmap .leaflet-container,#rmap.real{font:inherit}
 @media (prefers-color-scheme:dark){#rmap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.95) contrast(.9)}}
 :root[data-theme=light] #rmap .leaflet-tile-pane{filter:none}
@@ -599,7 +603,22 @@ function libRoutes(geo = true) {
     (!q || norm([r.name, l.city, deptLabel(l.dept), l.region, l.country, nm(authorOf(r)), (r.waypoints || []).map(w => w.n).join(' '), offOf(r) ? offOf(r).event + ' ' + offOf(r).org + ' officiel' : ''].join(' ')).includes(q)))
     .sort((a, b) => lf.sort === 'near' ? (a.d ?? 1e9) - (b.d ?? 1e9) : lf.sort === 'new' ? (b.r.createdAt || 0) - (a.r.createdAt || 0) : lf.sort === 'pop' ? score(b.r) - score(a.r) : lf.sort === 'dist' ? (a.r.distance || 0) - (b.r.distance || 0) : lf.sort === 'distd' ? (b.r.distance || 0) - (a.r.distance || 0) : lf.sort === 'elev' ? (b.r.elev || 0) - (a.r.elev || 0) : lf.sort === 'beauty' ? routeAvg(b.r).beauty - routeAvg(a.r).beauty : lf.sort === 'easy' ? (routeAvg(a.r).diff || 9) - (routeAvg(b.r).diff || 9) : lf.sort === 'hard' ? routeAvg(b.r).diff - routeAvg(a.r).diff : (a.r.name || '').localeCompare(b.r.name || '', 'fr'));
 }
-const thumb = (r, k = 4) => r.estimated ? wpSvg(r.waypoints, r.loop) : trackSvg(decode(r.track), k);
+function tileThumb(r) {
+  const W = 320, H = 176, wp = r.waypoints || [], g = geoCache[r.id + (r.updatedAt || '')];
+  const pts = g ? g.line : r.estimated ? (r.loop && wp.length ? [...wp, wp[0]] : wp).map(w => [w.la, w.lo]) : decode(r.track).map(p => [p[0], p[1]]);
+  if (!pts.length) return null;
+  const merc = (la, lo, z) => { const n = 256 * 2 ** z, s = Math.sin(la * Math.PI / 180); return [(lo + 180) / 360 * n, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n]; };
+  let z = 15, P;
+  for (; z > 3; z--) { P = pts.map(p => merc(p[0], p[1], z)); const xs = P.map(p => p[0]), ys = P.map(p => p[1]); if (Math.max(...xs) - Math.min(...xs) < W * .78 && Math.max(...ys) - Math.min(...ys) < H * .72) break; }
+  P = pts.map(p => merc(p[0], p[1], z)); const xs = P.map(p => p[0]), ys = P.map(p => p[1]);
+  const ox = (Math.min(...xs) + Math.max(...xs)) / 2 - W / 2, oy = (Math.min(...ys) + Math.max(...ys)) / 2 - H / 2, n = 2 ** z, pc = (v, t) => (v / t * 100).toFixed(2) + '%';
+  let img = '';
+  for (let tx = Math.floor(ox / 256); tx <= Math.floor((ox + W) / 256); tx++) for (let ty = Math.floor(oy / 256); ty <= Math.floor((oy + H) / 256); ty++)
+    if (ty >= 0 && ty < n) img += `<img src="https://tile.openstreetmap.org/${z}/${((tx % n) + n) % n}/${ty}.png" alt="" loading="lazy" style="left:${pc(tx * 256 - ox, W)};top:${pc(ty * 256 - oy, H)};width:${pc(256, W)};height:${pc(256, H)}">`;
+  const d = 'M' + P.map(p => (p[0] - ox).toFixed(1) + ' ' + (p[1] - oy).toFixed(1)).join('L'), [sx, sy] = [P[0][0] - ox, P[0][1] - oy];
+  return `<div class="tmap">${img}<svg class="tsvg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" fill="none" stroke="#fff" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" opacity=".8"${r.estimated && !g ? ' stroke-dasharray="1 0"' : ''}/><path d="${d}" fill="none" stroke="#E8501A" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"${r.estimated && !g ? ' stroke-dasharray="8 6"' : ''}/><circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="6" fill="#12161C" stroke="#fff" stroke-width="2.5"/></svg><span class="tcopy">© OSM</span></div>`;
+}
+const thumb = (r, k = 4) => (k > 1 && tileThumb(r)) || (r.estimated ? wpSvg(r.waypoints, r.loop) : trackSvg(decode(r.track), k));
 function routeCard(r, l = locOf(r), d = distTo(r)) {
   const lk = likesOf(r.id).length, dn = donesOf(r.id);
   return `<div class="card">
@@ -1162,13 +1181,20 @@ function routeView(rt) {
 }
 
 /* ---------- vraie carte (OpenStreetMap) ---------- */
-const geoCache = {};
+const geoCache = (() => { try { return JSON.parse(localStorage.getItem('depart-geo')) || {}; } catch (e) { return {}; } })();
+const geoSave = () => { try { localStorage.setItem('depart-geo', JSON.stringify(geoCache)); } catch (e) {} };
+let geoBusy = false;
+async function geoPrefetch() {
+  if (geoBusy) return; geoBusy = true; let n = 0;
+  for (const r of routes.filter(r => r.estimated && !((r.id + (r.updatedAt || '')) in geoCache)).slice(0, 40)) { const g = await roadGeom(r); if (g) n++; await new Promise(z => setTimeout(z, 250)); }
+  geoBusy = false; if (n && !['route', 'build', 'profile', 'bip', 'live'].includes(view.name)) { app.dataset.v = ''; render(); }
+}
 async function roadGeom(rt) {
   const wp = rt.waypoints || []; if (wp.length < 2 && !(rt.loop && wp.length)) return null;
   const key = rt.id + (rt.updatedAt || ''); if (key in geoCache) return geoCache[key];
   const pts = (rt.loop ? [...wp, wp[0]] : wp).map(w => `${w.lo},${w.la}`).join(';'), prof = sportsOf(rt).some(isBike) ? 'routed-bike' : 'routed-foot';
   try { const r = await (await fetch(`https://routing.openstreetmap.de/${prof}/route/v1/driving/${pts}?overview=full&geometries=geojson`)).json(), c = r.routes && r.routes[0];
-    return geoCache[key] = c ? { line: c.geometry.coordinates.map(([lo, la]) => [la, lo]), km: c.distance / 1000 } : null; } catch (e) { return null; }
+    const step = c ? Math.ceil(c.geometry.coordinates.length / 300) : 1; geoCache[key] = c ? { line: c.geometry.coordinates.filter((_, i, a) => i % step === 0 || i === a.length - 1).map(([lo, la]) => [+la.toFixed(5), +lo.toFixed(5)]), km: c.distance / 1000 } : null; geoSave(); return geoCache[key]; } catch (e) { return null; }
 }
 async function drawMap() {
   const el = $('#rmap'); if (!el || !window.L) return; const rt = routes.find(r => r.id === el.dataset.id); if (!rt) return;
@@ -1486,7 +1512,7 @@ function tryDeep() {
   try { admin = user ? (await user.canEdit()) === true : false; } catch (e) {}
   try { canWrite = user && user.can ? await user.can('data.write') : null; } catch (e) {}
   const fail = () => { clearTimeout(timer); app.innerHTML = '<div class="card empty"><h2 style="font-size:20px">Lecture impossible</h2><p class="mute">Les parcours ne sont pas accessibles avec votre accès actuel.</p></div>'; };
-  db.collection('routes').onSnapshot(s => { clearTimeout(timer); routes = s.docs.map(d => ({ id: d.id, ...d.data() })); loaded.routes = true; render(); tryDeep(); }, fail);
+  db.collection('routes').onSnapshot(s => { clearTimeout(timer); routes = s.docs.map(d => ({ id: d.id, ...d.data() })); loaded.routes = true; render(); tryDeep(); setTimeout(geoPrefetch, 800); }, fail);
   db.collection('profiles').onSnapshot(s => { const m = {}; s.docs.forEach(d => { m[d.id] = d.data(); }); pseudos = m; loaded.profiles = true; render(); tryDeep(); }, () => {});
   db.collection('ratings').onSnapshot(s => { ratings = s.docs.map(d => d.data()).filter(x => x && x.uid && x.routeId); render(); }, () => {});
   db.collection('likes').onSnapshot(s => { likes = s.docs.map(d => d.data()).filter(l => l && l.routeId && l.uid); render(); }, () => {});
