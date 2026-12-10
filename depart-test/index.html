@@ -140,6 +140,8 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
 .bipcard .ic{font-size:44px;line-height:1;flex:none;width:64px;height:64px;border-radius:32px;background:var(--acc);display:flex;align-items:center;justify-content:center}
 .wrap{padding-bottom:130px}
 [hidden]{display:none!important}
+#bipBtn{min-height:56px;padding:6px 18px 6px 10px;border-width:2px}#bipBtn .ic{font-size:28px}#bipBtn b{font-size:17px}#bipBtn small{font-size:11px}
+#bipBtn.mini{width:56px;height:56px;min-height:56px;padding:0;justify-content:center;border-radius:28px}#bipBtn.mini>span:last-child{display:none}#bipBtn.mini .ic{font-size:26px}
 #rmap.real{height:300px}#rmap .leaflet-container,#rmap.real{font:inherit}
 @media (prefers-color-scheme:dark){#rmap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.95) contrast(.9)}}
 :root[data-theme=light] #rmap .leaflet-tile-pane{filter:none}
@@ -1459,6 +1461,7 @@ app.addEventListener('change', e => {
 $('#homeBtn').addEventListener('click', () => act('home'));
 $('#newBtn').addEventListener('click', () => act('newRoute'));
 $('#bipBtn').addEventListener('click', () => act('bip'));
+{ let y0 = 0; addEventListener('scroll', () => { const y = scrollY; $('#bipBtn').classList.toggle('mini', y > 60 && (y > y0 || $('#bipBtn').classList.contains('mini')) && y > 0); if (y < 60) $('#bipBtn').classList.remove('mini'); y0 = y; }, { passive: true }); }
 $('#meBtn').addEventListener('click', () => { if (hasProfile()) act('openUser', me); else act('profile'); });
 
 /* ---------- lien partagé (#p=CODE ou #r=ID) ---------- */
