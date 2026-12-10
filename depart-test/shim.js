@@ -1,0 +1,136 @@
+/* Départ – remplace les services de claude.ai par des équivalents du navigateur.
+   Données : stockées sur l'appareil (localStorage). Prototype de test, sans serveur. */
+(() => {
+  const KEY = 'depart-db-v1', store = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })();
+  const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} };
+  const subs = new Set();
+  const notify = () => queueMicrotask(() => subs.forEach(f => { try { f(); } catch (e) {} }));
+  const snapDoc = (id, data) => ({ id, data: () => JSON.parse(JSON.stringify(data)) });
+  const db = {
+    collection(c) {
+      const docs = () => Object.keys(store).filter(k => k.startsWith(c + '/') && !k.slice(c.length + 1).includes('/')).map(k => snapDoc(k.slice(c.length + 1), store[k]));
+      return { onSnapshot(cb) { const f = () => cb({ docs: docs() }); subs.add(f); f(); return () => subs.delete(f); } };
+    },
+    doc(p) {
+      return {
+        async set(v) { store[p] = JSON.parse(JSON.stringify(v)); persist(); notify(); },
+        async delete() { delete store[p]; persist(); notify(); },
+        onSnapshot(cb) { const f = () => cb({ exists: p in store, data: () => store[p] && JSON.parse(JSON.stringify(store[p])) }); subs.add(f); f(); return () => subs.delete(f); }
+      };
+    }
+  };
+  const seeded = (async () => {
+    if (store.__seeded) return;
+    try {
+      const ex = await (await fetch('exemples.json')).json();
+      for (const [k, v] of Object.entries(ex)) if (k.includes('/')) store[k] = v; else for (const [id, d] of Object.entries(v)) store[k + '/' + id] = d;
+      store.__seeded = 1; persist();
+    } catch (e) {}
+  })();
+
+  try { const a = new URLSearchParams(location.search).get('admin'); if (a === '1') localStorage.setItem('depart-admin', '1'); if (a === '0') localStorage.removeItem('depart-admin'); } catch (e) {}
+  let uid; try { uid = localStorage.getItem('depart-uid'); if (!uid) { uid = 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); localStorage.setItem('depart-uid', uid); } } catch (e) { uid = 'invite'; }
+  const user = { id: async () => uid, canEdit: async () => { try { return localStorage.getItem('depart-admin') === '1'; } catch (e) { return false; } }, can: async () => true };
+
+  const downloads = { async save({ filename, data }) { const b = data instanceof Blob ? data : new Blob([data], { type: /\.svg$/.test(filename) ? 'image/svg+xml' : 'application/gpx+xml' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); } };
+
+  function makeDictation() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return null;
+    let rec = null; const cb = {};
+    return {
+      start() { return new Promise((res, rej) => { let ok = false; rec = new SR(); rec.lang = 'fr-FR'; rec.interimResults = true; rec.continuous = true;
+        rec.onstart = () => { ok = true; cb.s && cb.s({ state: 'listening' }); res(); };
+        rec.onresult = e => { let fin = '', part = ''; for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) fin += t; else part += t; } if (fin) cb.f && cb.f({ text: fin.trim() }); else if (part) cb.p && cb.p({ text: part.trim() }); };
+        rec.onerror = e => { if (!ok) rej({ code: e.error === 'not-allowed' ? 'not_granted' : 'error' }); };
+        rec.onend = () => cb.s && cb.s({ state: 'idle', reason: 'stopped' });
+        try { rec.start(); } catch (e) { rej({ code: 'error' }); } }); },
+      stop() { try { rec && rec.stop(); } catch (e) {} return Promise.resolve(); },
+      onPartial(f) { cb.p = f; }, onFinal(f) { cb.f = f; }, onState(f) { cb.s = f; }
+    };
+  }
+  function makeTts() {
+    if (!('speechSynthesis' in window)) return null;
+    let cb = null; const voice = () => speechSynthesis.getVoices().find(v => /^fr/i.test(v.lang));
+    return {
+      speak(text) { return new Promise(res => { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'fr-FR'; const v = voice(); if (v) u.voice = v; u.rate = 1.05;
+        u.onstart = () => cb && cb({ state: 'speaking' }); u.onend = u.onerror = () => { cb && cb({ state: 'idle' }); res(); }; speechSynthesis.speak(u); }); },
+      stop() { speechSynthesis.cancel(); cb && cb({ state: 'idle' }); }, onState(f) { cb = f; }
+    };
+  }
+
+  /* ---------- Bip bip local : compréhension par mots-clés, sans IA ---------- */
+  const N = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[-'’]/g, ' ').replace(/\s+/g, ' ').trim();
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const SP = [['cx', /cyclo ?cross/], ['vtt', /\bvtt\b|velo tout terrain|mountain bike/], ['gravel', /gravel/], ['trail', /\btrail/], ['rando', /\brando|randonnee/], ['marche', /\bmarche|balade|promenade|marcher/], ['course', /\bcourse a pied|\bcourir|running|footing|jogging|\brun\b|\bcourse\b/], ['route', /\bvelo|\broute\b|rouler|cyclo|\bbike|\bbicyclette/]];
+  const WORDN = { une: 1, un: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, dix: 10, quinze: 15, vingt: 20, trente: 30, quarante: 40, cinquante: 50, cent: 100 };
+  function parse(raw) {
+    const t = N(raw).replace(/\b(une|un|deux|trois|quatre|cinq|six|dix|quinze|vingt|trente|quarante|cinquante|cent)\b(?= ?(km|kilometre|h\b|heure|minute|min\b|propos))/g, m => WORDN[m]);
+    const q = { sports: [] };
+    for (const [k, re] of SP) if (re.test(t) && !(k === 'route' && q.sports.some(s => ['vtt', 'gravel', 'cx'].includes(s))) && !(k === 'course' && /course (officielle|sur route)/.test(t) && !/courir|running|a pied/.test(t))) q.sports.push(k);
+    let m;
+    if ((m = t.match(/(?:entre|de) (\d+(?:[.,]\d+)?) (?:et|a) (\d+(?:[.,]\d+)?) ?(?:km|kilometre)/))) { q.dmin = +m[1].replace(',', '.'); q.dmax = +m[2].replace(',', '.'); }
+    else if ((m = t.match(/(\d+(?:[.,]\d+)?) ?(?:km|kilometre|bornes)/))) q.km = +m[1].replace(',', '.');
+    if ((m = t.match(/(\d+) ?h(?:eures?)? ?(\d+)?/))) q.min = +m[1] * 60 + (+m[2] || 0);
+    else if ((m = t.match(/(\d+) ?(?:min|minutes)\b/))) q.min = +m[1];
+    else if (/demi heure/.test(t)) q.min = 30;
+    else if (/une heure|1 heure/.test(t)) q.min = 60;
+    if ((m = t.match(/(\d+) (?:propositions?|parcours|idees|suggestions)/))) q.lim = Math.min(+m[1], 10);
+    q.moi = /autour de moi|pres de moi|pres d ici|\bici\b|a cote|chez moi|ma position|du coin/.test(t);
+    q.off = /officiel|reconnaitre|reconnaissance/.test(t);
+    q.up = /denivele|grimpe|montee|col\b|cols\b|montagne|costaud/.test(t) && !/sans denivele|pas de denivele|peu de denivele/.test(t);
+    q.flat = /\bplat\b|sans denivele|peu de denivele|pas de denivele/.test(t);
+    q.tri = /paysage|beau|joli/.test(t) ? 'paysage' : /facile|tranquille|cool|debutant/.test(t) ? 'facilite' : /nouveau|recent/.test(t) ? 'recent' : null;
+    q.create = /\b(cree|creer|creez|fabrique|trace|tracer|invente|genere|dessine|construis)\b|fais moi une boucle|fais moi un parcours|nouvelle boucle|nouveau parcours/.test(t);
+    q.aller = /aller simple|aller retour/.test(t) ? 'ar' : null;
+    q.stats = /combien|chiffres|communaute|statistiques? de/.test(t) && !q.create;
+    q.hello = /^(salut|bonjour|coucou|hello|yo|bonsoir|hey)\b/.test(t) && t.split(' ').length < 4;
+    q.t = t; return q;
+  }
+  function findTown(t) {
+    const D = window.__depart; const towns = D && D.towns(); if (!towns) return null;
+    const words = t.split(' '), idx = new Map();
+    for (const tw of towns) if (!idx.has(tw.k)) idx.set(tw.k, tw);
+    let best = null;
+    for (let i = 0; i < words.length; i++) for (let n = Math.min(6, words.length - i); n >= 1; n--) {
+      const k = words.slice(i, i + n).join(' ').replace(/\bsaint\b/g, 'st'); const tw = idx.get(k);
+      if (tw && k.length > 2 && !/^(le|la|les|de|du|des|un|une|moi|ici|velo|route|trail|marche|course|boucle|parcours|plat|col|pres|bois|vers|sur|sous|ville|centre|mont|port|plage|lac)$/.test(k) && (!best || k.length > best.k.length)) { best = tw; break; }
+    }
+    return best;
+  }
+  const label = k => ({ course: 'course à pied', trail: 'trail', rando: 'randonnée', marche: 'marche', route: 'vélo de route', gravel: 'gravel', vtt: 'VTT', cx: 'cyclo-cross' })[k] || k;
+  const dur = m => m >= 60 ? Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + String(Math.round(m % 60)).padStart(2, '0') : '') : Math.round(m) + ' min';
+  const HI = ['Bip bip ! 💨', 'Bip bip, me voilà !', 'Accroche ton dossard…', 'Chaussures lacées ? Bip bip !', 'Hop hop hop !'];
+  async function localBip(conv, { tools }) {
+    const T = Object.fromEntries(tools.map(x => [x.name, x]));
+    const last = conv[conv.length - 1].content.split('Première demande : ').pop();
+    const q = parse(last);
+    const D = window.__depart; if (D) await D.loadTowns();
+    const town = findTown(q.t);
+    if (q.hello) return { text: `${pick(HI)} Dis-moi ce qui te ferait plaisir : « un trail de 15 km près de Montpellier », « une marche d'1 h autour de moi » ou « crée-moi une boucle vélo de 40 km depuis Vailhauquès ».\nPARCOURS:` };
+    if (q.stats && T.chiffres_communaute) { const r = await T.chiffres_communaute.execute({}); return { text: `${pick(HI)} La communauté, c'est ${r.inscrits} sportif${r.inscrits > 1 ? 's' : ''} et ${r.parcours} parcours. Par activité : ${Object.entries(r.par_activite).filter(x => x[1]).map(([a, n]) => a + ' ' + n).join(', ')}.\nPARCOURS:` }; }
+    if (q.create && T.creer_parcours) {
+      if (!town && !q.moi) return { text: `Je veux bien te tracer une boucle, mais depuis où ? Dis par exemple « crée une boucle de 30 km à vélo depuis Vailhauquès », ou « … autour de moi ».\nPARCOURS:` };
+      const sp = q.sports[0] || 'route';
+      let km = q.km || (q.dmin ? (q.dmin + q.dmax) / 2 : 0);
+      if (!km && q.min) km = Math.round(q.min / 60 * ({ course: 10, trail: 8, rando: 4.5, marche: 5, route: 25, gravel: 20, vtt: 15, cx: 15 })[sp]);
+      const r = await T.creer_parcours.execute({ activite: sp, depart: q.moi && !town ? 'moi' : 'ville', ville: town && town.n, distance_km: km || undefined, aller_retour: q.aller === 'ar' });
+      if (r.erreur) return { text: `Oups, ${r.erreur}\nPARCOURS:` };
+      return { text: `${pick(HI)} Tout chaud sorti du four : « ${r.nom} », ≈ ${r.distance_km} km de ${label(sp)} par ${r.etapes.join(' → ')}.\nC'est une estimation à vol d'oiseau × 1,3 : vérifie l'itinéraire sur Google Maps avant de partir. Il est publié sous ton pseudo (+50 points !).\nPARCOURS: ${r.id}` };
+    }
+    const args = { activites: q.sports, autour: q.moi ? 'moi' : town ? 'ville' : 'partout', ville: town && town.n, rayon_km: 25, limite: q.lim || 5, officiels_seulement: q.off || undefined, tri: q.tri || undefined };
+    if (q.min) { args.duree_min_minutes = q.min * 0.75; args.duree_max_minutes = q.min * 1.25; }
+    if (q.km) { args.distance_min_km = q.km * 0.75; args.distance_max_km = q.km * 1.25; }
+    if (q.dmin) { args.distance_min_km = q.dmin; args.distance_max_km = q.dmax; }
+    if (q.up) args.denivele_min_m = 250; if (q.flat) args.denivele_max_m = 150;
+    let r = await T.chercher_parcours.execute(args), widened = '';
+    if (r.erreur) return { text: r.erreur.replace(/relance.*$/, '') + ' Dis-moi ta commune, par exemple « autour de Vailhauquès ».\nPARCOURS:' };
+    if (!r.parcours.length && args.autour !== 'partout') { r = await T.chercher_parcours.execute({ ...args, rayon_km: 80 }); widened = ' (j\'ai élargi à 80 km)'; }
+    if (!r.parcours.length && (q.min || q.km)) { const a2 = { ...args, rayon_km: 80 }; delete a2.duree_min_minutes; delete a2.duree_max_minutes; delete a2.distance_min_km; delete a2.distance_max_km; r = await T.chercher_parcours.execute(a2); widened = ' (sans tenir compte de la durée ni de la distance)'; }
+    if (!r.parcours.length) return { text: `Bip… bip… rien dans la bibliothèque${town ? ' autour de ' + town.n : ''} pour l'instant. Mais je peux t'en créer un : dis « crée une boucle de ${q.km || 20} km ${q.sports[0] ? 'de ' + label(q.sports[0]) + ' ' : ''}${town ? 'depuis ' + town.n : q.moi ? 'autour de moi' : 'depuis ta commune'} ».\nPARCOURS:` };
+    const lines = r.parcours.map(p => `• ${p.nom} · ${p.distance_km} km${p.denivele_m ? ' · ' + p.denivele_m + ' m D+' : ''} · ≈ ${dur(Object.values(p.duree_estimee_min)[0])}${p.a_km_du_centre != null ? ' · à ' + p.a_km_du_centre + ' km' : ''}${p.officiel ? ' · ★ ' + p.officiel : ''}`);
+    return { text: `${pick(HI)} Voilà ${r.parcours.length > 1 ? 'mes ' + r.parcours.length + ' idées' : 'mon idée'}${r.centre ? ' autour de ' + r.centre : ''}${widened} :\n${lines.join('\n')}\nDurées estimées avec des allures types. ${pick(['Le canapé peut attendre.', 'Les excuses, elles, restent à la maison.', 'Pense à la gourde !', 'Le coyote n\'a qu\'à bien se tenir.'])}\nPARCOURS: ${r.parcours.map(p => p.id).join(',')}` };
+  }
+
+  const services = { db: async () => { await seeded; return db; }, user: async () => user, downloads: async () => downloads, dictation: async () => makeDictation(), tts: async () => makeTts(), sample: async () => localBip };
+  window.claude = { use: n => services[n] ? services[n]() : Promise.reject(new Error('indisponible')) };
+})();
