@@ -52,13 +52,15 @@ nav button{background:none;border:0;border-radius:0}
 <g fill="#1f5139"><path d="M40 150l12-32 12 32zM62 160l10-26 10 26zM330 148l13-34 13 34zM355 158l9-24 9 24z"/></g></svg>
 <div><h1>Ta prochaine sortie,<br>près de chez toi</h1></div></div>
 <div id="app"></div>
+<div id="club" hidden></div>
 <div id="pro" hidden>
 <h2>Organisateurs d'épreuves</h2><p>Faites découvrir votre parcours avant le jour J.</p>
 <div class="c"><h3>Fiche officielle</h3><div class="price">Gratuit</div>Badge, parcours vérifié, date et lien d'inscription.</div>
 <div class="c"><h3>Épreuve Plus</h3><div class="price">150 à 400 €</div><small>par édition</small><br>Mise en avant locale et sorties de reconnaissance avec les clubs.</div>
 <div class="c"><h3>Épreuve Pro</h3><div class="price">600 à 1 500 €</div><small>par an</small><br>En plus : statistiques agrégées et notifications aux inscrits.</div>
 <small>Tarifs indicatifs, à confirmer.</small></div>
-<nav><button id="n1" class="on">Sorties</button><button id="n2">Organisateurs</button></nav>
+<label class="sub"><input type="checkbox" id="adm" style="width:auto"> Mode administrateur (démo)</label>
+<nav><button id="n1" class="on">Sorties</button><button id="n3">Mes clubs</button><button id="n2">Organisateurs</button></nav>
 <script>
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -70,7 +72,9 @@ const routes=[
  {n:"Semi des berges (exemple)",a:"Course à pied",v:"Annecy",i:"21 km, plat",d:2,p:4,o:1},
  {n:"Boucle des forêts (exemple)",a:"VTT",v:"Chambéry",i:"25 km, 600 m D+",d:3,p:4}];
 let me=load('me',null), joined=load('joined',[]);
-let act='',pos=null;
+let act='',pos=null,admin=false;
+const clubs=[{n:'Club démo',v:'Annecy',a:'Vélo route'},{n:'Traileurs démo',v:'Annecy',a:'Trail'},{n:'VTT démo',v:'Chambéry',a:'VTT'}];
+let mine=load('clubs',[]);
 const villes={Annecy:[45.899,6.129],'Chambéry':[45.564,5.917]};
 const dist=v=>{const R=Math.PI/180,[a,b]=villes[v],[c,d]=pos;return Math.round(12742*Math.asin(Math.sqrt(Math.sin((a-c)*R/2)**2+Math.cos(a*R)*Math.cos(c*R)*Math.sin((b-d)*R/2)**2)))};
 let sorties=load('sorties',[{id:'demo',r:"Tour du lac (exemple)",q:"2026-12-19T09:00",c:"Club démo",par:"Alex"}]);
@@ -101,23 +105,36 @@ function list(){
  $('r').innerHTML=rs.map(r=>{const i=routes.indexOf(r),[km,dp]=r.i.split(', ');return `<div class="c">${trace(i)}${r.o?'<span class="o">Parcours officiel (démo)</span>':''}
   <h3>${r.n}</h3><div class="sub">${r.a} · ${r.v}${pos?` · à ${dist(r.v)} km de toi`:''}</div>
   <div class="stats"><div><b>${km}</b><small>Distance</small></div><div><b>${dp}</b><small>Relief</small></div><div><b>${r.d}/5</b><small>Difficulté</small></div><div><b>${r.p}/5</b><small>Paysage</small></div></div>
-  <input type="datetime-local" id="d${i}"><button data-new="${i}">Proposer une sortie</button></div>`}).join('')||'<p>Aucun parcours.</p>';
- $('s').innerHTML=sorties.filter(s=>rs.some(r=>r.n===s.r)).map(s=>{const t=new Date(s.q),on=joined.includes(s.id);return `<div class="c"><div class="row"><div class="date"><b>${t.getDate()}</b><small>${t.toLocaleString('fr-FR',{month:'short'})}</small></div>
+  ${admin?`<select id="k${i}"><option value="">Sortie libre</option>${clubs.map(c=>`<option>${c.n}</option>`).join('')}</select><input type="datetime-local" id="d${i}"><button data-new="${i}">Créer la sortie</button>`:''}</div>`}).join('')||'<p>Aucun parcours.</p>';
+ $('s').innerHTML=sorties.filter(s=>rs.some(r=>r.n===s.r)).map(card).join('')||'<p>Aucune sortie.</p>';
+}
+function card(s){const t=new Date(s.q),on=joined.includes(s.id);return `<div class="c"><div class="row"><div class="date"><b>${t.getDate()}</b><small>${t.toLocaleString('fr-FR',{month:'short'})}</small></div>
   <div class="grow"><h3>${esc(s.r)}</h3><div class="sub">${t.toLocaleString('fr-FR',{hour:'2-digit',minute:'2-digit'})} · ${esc(s.c||'Sortie libre')} · par ${esc(s.par)}</div></div></div>
   <div class="btns"><button data-join="${esc(s.id)}" class="${on?'on':''}">${on?'Inscrit ✓ (annuler)':'Je viens'}</button>
-  <button data-share="${esc(s.id)}">Partager</button></div></div>`}).join('')||'<p>Aucune sortie.</p>';
+  <button data-share="${esc(s.id)}">Partager</button></div></div>`
 }
-$('app').onclick=async e=>{
- const {join,share,new:n,act:c}=e.target.dataset;
+function listClubs(){
+ const prochaines=sorties.filter(s=>mine.includes(s.c));
+ $('club').innerHTML='<h2>Les clubs</h2>'+clubs.map(c=>`<div class="c"><h3>${c.n}</h3><div class="sub">${c.a} · ${c.v}</div>
+  <div class="btns"><button data-club="${c.n}" class="${mine.includes(c.n)?'on':''}">${mine.includes(c.n)?'Quitter':'Rejoindre'}</button></div></div>`).join('')
+  +'<h2>Leurs sorties</h2>'+(prochaines.map(card).join('')||'<p>Rejoins un club pour voir ses sorties.</p>');
+}
+$('app').onclick=$('club').onclick=async e=>{
+ const {join,share,new:n,act:c,club}=e.target.dataset;
+ if(club){mine=mine.includes(club)?mine.filter(x=>x!==club):[...mine,club];save('clubs',mine);return listClubs()}
  if(c!==undefined){act=c;document.querySelectorAll('[data-act]').forEach(b=>b.className=b.dataset.act===c?'on':'');list()}
- if(join){joined=joined.includes(join)?joined.filter(x=>x!==join):[...joined,join];save('joined',joined);list()}
+ if(join){joined=joined.includes(join)?joined.filter(x=>x!==join):[...joined,join];save('joined',joined);$('club').hidden?list():listClubs()}
  if(n){const q=$('d'+n).value;if(!q)return alert('Choisis une date');
-  sorties.unshift({id:Date.now().toString(36),r:routes[n].n,q,par:me.p});save('sorties',sorties);list()}
+  sorties.unshift({id:Date.now().toString(36),r:routes[n].n,q,c:$('k'+n).value,par:me.p});save('sorties',sorties);list()}
  if(share){const url=location.href.split('#')[0]+'#s='+encodeURIComponent(JSON.stringify(sorties.find(s=>s.id===share)));
   try{await navigator.share({title:'Départ',url})}catch{prompt('Copie ce lien',url)}}
 };
-const tab=p=>{document.querySelector('.hero').hidden=p;$('n1').className=p?'':'on';$('n2').className=p?'on':'';$('app').hidden=p;$('pro').hidden=!p;scrollTo(0,0)};
-$('n1').onclick=()=>tab(false);$('n2').onclick=()=>tab(true);
+const tab=t=>{if(t!=='pro'&&!me)t='app';
+ for(const[id,b]of[['app','n1'],['club','n3'],['pro','n2']]){$(id).hidden=id!==t;$(b).className=id===t?'on':''}
+ document.querySelector('.hero').hidden=t!=='app';
+ if(t==='club')listClubs();else if(t==='app'&&me)list();scrollTo(0,0)};
+$('n1').onclick=()=>tab('app');$('n3').onclick=()=>tab('club');$('n2').onclick=()=>tab('pro');
+$('adm').onchange=e=>{admin=e.target.checked;if(me)list()};
 view();
 </script>
 </html>
