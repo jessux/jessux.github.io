@@ -936,6 +936,8 @@ function defiDraw(c, t, d) {
 function defiData(key) {
   const who = hasProfile() ? nm(me) : 'Un sportif', PH = { course: 'Tu cours plus vite ? 👟', trail: 'Tu grimpes mieux ? ⛰️', rando: 'Tu me suis ? 🥾', marche: 'On marche ensemble ? 🚶', route: 'Tu prends ma roue ? 🚴', gravel: 'Tu me suis dans les cailloux ? 🪨', vtt: 'Tu passes aussi ? 🌲', cx: 'Tu passes aussi ? 🌲' };
   if (key === 'live' && live && live.done) return { who, sport: live.sport, km: live.done.km, sub: `en ${clock(live.done.ms)} · ${paceTxt(live.done.km, live.done.ms)}`, line: live.name, phrase: PH[live.sport] };
+  if (key && key.startsWith('d:')) { const x = doneList(me).find(o => o.id === key.slice(2)), rt = x && routes.find(r => r.id === x.routeId); if (!rt) return null; const s = x.sport || sportsOf(rt)[0], k = x.km || rt.distance || 0;
+    return { who, sport: s, km: k, sub: x.sec ? `en ${clock(x.sec * 1000)} · ${isBike(s) ? nf(k / (x.sec / 3600), 1) + ' km/h' : (p => `${Math.floor(p / 60)}'${pad(Math.round(p % 60))}/km`)(x.sec / k)}` : rt.elev ? nf(rt.elev) + ' m de dénivelé' : sportLabel(s), line: rt.name, phrase: PH[s] }; }
   if (key && key.startsWith('r:')) { const rt = routes.find(r => r.id === key.slice(2)); if (!rt) return null; const s = sportsOf(rt)[0]; return { who, sport: s, km: rt.distance || 0, sub: rt.elev ? nf(rt.elev) + ' m de dénivelé' : sportLabel(s), line: rt.name, phrase: PH[s] }; }
   const S = computeStats(stPeriod); if (!S.n) return null; const s = S.typeRank[0][0];
   return { who, sport: s, km: S.km, sub: `${nf(S.elev)} m de dénivelé`, line: `${S.n} sortie${S.n > 1 ? 's' : ''} · ${S.distinct} parcours`, phrase: PH[s] };
@@ -1199,6 +1201,13 @@ function userView(u) {
     <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:16px">${mine ? `<button class="btn" data-act="profile">Modifier mon profil</button><button class="btn" data-act="stats">Mes statistiques</button>` : followBtn(u)}<button class="btn${mine ? ' p' : ''}" data-act="share" data-id="u:${esc(u)}">Partager ${mine ? 'mon' : 'ce'} profil</button></div>
     <p class="small mute" style="margin:12px 0 0">Code profil : <b style="letter-spacing:1px">${codeOf(u)}</b>${totKm ? ' · ' + nf(totKm) + ' km de parcours publiés' : ''}</p></div>
   ${levelCard(u, mine)}${badgesBlock(u, mine)}${mine ? pointsHelp() : ''}`;
+  if (mine) { const S = doneList(me).map(x => ({ x, rt: routes.find(r => r.id === x.routeId) })).filter(o => o.rt);
+    h += `<div class="sec">Mes sorties · ${S.length}</div>` + (S.length ? S.slice(0, 30).map(({ x, rt }) => { const s = x.sport || sportsOf(rt)[0], k = x.km || rt.distance || 0;
+      return `<div class="card"><div class="row" style="gap:12px;align-items:flex-start"><div style="flex:1"><div>${sportTag(s)}${x.live ? ' <span class="tag t-done">GPS</span>' : ''}</div>
+        <b style="display:block;margin:6px 0 2px"><button data-act="openRoute" data-id="${esc(rt.id)}" style="all:unset;cursor:pointer">${esc(rt.name)}</button></b>
+        <div class="small mute">${new Date(x.at).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'long' })} · ${rt.estimated && !x.live ? '≈ ' : ''}${km(k)}${x.sec ? ' · ' + clock(x.sec * 1000) : ''}</div></div>
+        <button class="btn p sm" data-act="defi" data-id="d:${esc(x.id)}">🎬 Défier</button></div></div>`; }).join('')
+      : `<p class="small mute">Faites un parcours avec « J'y vais ! » ou « J'ai fait ce parcours » : il apparaîtra ici, prêt à être partagé.</p>`); }
   h += `<div class="sec">${mine ? 'Mes parcours' : 'Ses parcours'} · ${R.length}</div>` + (R.length ? R.map(r => routeCard(r)).join('') : `<p class="small mute">${mine ? 'Vous n\'avez encore publié aucun parcours.' : 'Aucun parcours publié pour l\'instant.'}</p>${mine ? '<button class="btn p" data-act="newRoute">+ Créer un parcours</button>' : ''}`);
   if (mine) {
     h += `<div class="sec">Mes abonnements · ${G.length}</div>` + (G.length ? G.filter(x => pseudos[x]).map(personCard).join('') : `<p class="small mute">Vous ne suivez personne pour l'instant.</p><button class="btn sm" data-act="exPeople">Découvrir des créateurs</button>`);
