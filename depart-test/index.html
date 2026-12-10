@@ -94,6 +94,8 @@ const routes=[
  {n:"Semi des berges (exemple)",a:"Course à pied",v:"Annecy",i:"21 km, plat",d:2,p:4,o:1},
  {n:"Boucle des forêts (exemple)",a:"VTT",v:"Chambéry",i:"25 km, 600 m D+",d:3,p:4}];
 let me=load('me',null), joined=load('joined',[]), done=load('done',{});
+for(const [n,i,t] of [['Vailhau’trail – La Murloise','18 km, 550 m D+','M60 90L100 55 140 70 190 20 240 50 290 30 340 80'],['Vailhau’trail – 8 km','8 km, 250 m D+','M120 80C150 20 220 100 250 50S290 30 280 80']])
+ routes.push({n,a:'Trail',v:'Vailhauquès',i,t,o:1,e:'Épreuve annoncée le 21 mars 2027 · à vérifier, tracé illustratif'});
 routes.push(...load('mesRoutes',[]));
 const smileys=['😌','🙂','😅','😰','🥵'];
 let act='',pos=null,admin=false,off=false,carte=null,calque=null;
@@ -124,7 +126,7 @@ const clubs=[{n:'Club démo',v:'Annecy',a:'Vélo route'},
  {n:'La Motte Servolex Cyclisme',v:'La Motte-Servolex',a:'Vélo route',u:'https://www.pass-education.fr/mon-projet-de-classe/vtt-savoie/'}];
 let mine=load('clubs',[]),qc='';
 const simple=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[-’']/g,' ');
-const villes={Annecy:[45.899,6.129],'Chambéry':[45.564,5.917],'Saint-Jorioz':[45.832,6.163],'Aix-les-Bains':[45.692,5.909],'Challes-les-Eaux':[45.545,5.984],'La Motte-Servolex':[45.597,5.877],'Montpellier':[43.611,3.877],'Grabels':[43.649,3.8],'Saint-Georges-d’Orques':[43.612,3.781],'Saint-Clément-de-Rivière':[43.683,3.843],'Sainte-Croix-de-Quintillargues':[43.755,3.907],'Saint-Mathieu-de-Tréviers':[43.766,3.866],'Gujan-Mestras':[44.636,-1.067]};
+const villes={Annecy:[45.899,6.129],'Chambéry':[45.564,5.917],'Saint-Jorioz':[45.832,6.163],'Aix-les-Bains':[45.692,5.909],'Challes-les-Eaux':[45.545,5.984],'La Motte-Servolex':[45.597,5.877],'Montpellier':[43.611,3.877],'Grabels':[43.649,3.8],'Vailhauquès':[43.671,3.718],'Saint-Georges-d’Orques':[43.612,3.781],'Saint-Clément-de-Rivière':[43.683,3.843],'Sainte-Croix-de-Quintillargues':[43.755,3.907],'Saint-Mathieu-de-Tréviers':[43.766,3.866],'Gujan-Mestras':[44.636,-1.067]};
 const dist=r=>{const R=Math.PI/180,[a,b]=r.c||villes[r.v],[c,d]=pos;return Math.round(12742*Math.asin(Math.sqrt(Math.sin((a-c)*R/2)**2+Math.cos(a*R)*Math.cos(c*R)*Math.sin((b-d)*R/2)**2)))};
 let sorties=load('sorties',[{id:'demo',r:"Tour du lac (exemple)",q:"2026-12-19T09:00",c:"Club démo",par:"Alex"}]);
 // Une sortie partagée voyage dans le lien : pas besoin de serveur
@@ -234,7 +236,7 @@ function list(){
  const a=act, v=$('v').value.trim().toLowerCase();
  const rs=routes.filter(r=>(!a||r.a===a)&&(r.v+' '+r.n).toLowerCase().includes(v)&&(!off||r.o));
  if(pos)rs.sort((x,y)=>dist(x)-dist(y));
- $('r').innerHTML=rs.map(r=>{const i=routes.indexOf(r),[km,dp]=r.i.split(', ');return `<div class="c">${trace(i)}${r.o?'<span class="o">Parcours officiel (démo)</span>':''}
+ $('r').innerHTML=rs.map(r=>{const i=routes.indexOf(r),[km,dp]=r.i.split(', ');return `<div class="c">${trace(i)}${r.o?`<span class="o">${r.e||'Parcours officiel (démo)'}</span>`:''}
   <h3>${r.n}</h3><div class="sub">${r.a} · ${r.v}${pos?` · à ${dist(r)} km de toi`:''}</div>
   <div class="stats"><div><b>${km}</b><small>Distance</small></div><div><b>${dp}</b><small>Relief</small></div>${r.d?`<div><b>${r.d}/5</b><small>Difficulté</small></div><div><b>${r.p}/5</b><small>Paysage</small></div>`:''}</div>
   <div class="liens">${(([a,b])=>`<a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${a},${b}">Google Maps</a><a target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat=${a}&mlon=${b}#map=14/${a}/${b}">OpenStreetMap</a>`)(r.c||villes[r.v])}</div>
