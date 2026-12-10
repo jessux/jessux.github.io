@@ -141,9 +141,9 @@ function view(){
   $('ok').onclick=()=>{const p=$('p').value.trim(),g=+$('g').value;if(p&&g>=15&&g<=99){me={p,g};save('me',me);view()}else alert('Pseudo et âge (15 à 99) requis')};return}
  $('app').innerHTML=`<h2>Où sors-tu, ${esc(me.p)} ?</h2><div><div class="chips">${['',...new Set(routes.map(r=>r.a))].map(a=>`<button data-act="${a}" class="${a===act?'on':''}">${({'':'✨ Tout','Vélo route':'🚴','Trail':'⛰️','Course à pied':'🏃','VTT':'🚵'})[a]}${a?' '+a:''}</button>`).join('')}</div>
   <button id="geo">📍 Autour de moi</button><input id="v" placeholder="Ville ou nom de parcours"><label class="sub"><input type="checkbox" id="off" style="width:auto"> Parcours officiels uniquement</label></div>
-  <label class="imp">＋ Ajouter mon parcours (fichier GPX)<input type="file" id="gpx" accept=".gpx" hidden></label><div id="map"></div><h2>Sorties</h2><div id="s"></div><h2>Parcours</h2><div id="r"></div>`;
+  <label class="imp">＋ Ajouter mon parcours (fichier GPX)<input type="file" id="gpx" accept=".gpx" hidden></label><div id="creer" hidden></div><div id="map"></div><h2>Sorties</h2><div id="s"></div><h2>Parcours</h2><div id="r"></div>`;
  $('off').checked=off; $('off').onchange=e=>{off=e.target.checked;list()};
- if(carte){carte.remove();carte=null} $('v').oninput=list; $('gpx').onchange=importGpx; list();
+ if(carte){carte.remove();carte=null} formulaire(); $('v').oninput=list; $('gpx').onchange=importGpx; list();
  $('geo').onclick=()=>{const b=$('geo'),ko=()=>b.textContent='Position indisponible : saisis une ville';
   if(!navigator.geolocation)return ko(); b.textContent='Localisation…';
   navigator.geolocation.getCurrentPosition(p=>{pos=[p.coords.latitude,p.coords.longitude];b.textContent='📍 Triés du plus proche au plus loin';list()},ko,{timeout:10000})};
@@ -245,6 +245,14 @@ function plan(rs){
  if(pos){L.circleMarker(pos,{radius:7,color:'#fff',fillColor:'#1f5fa8',fillOpacity:1}).addTo(calque);pts.push(pos)}
  if(pts.length)carte.fitBounds(pts,{padding:[30,30],maxZoom:12,animate:false});else carte.setView([45.75,6],9,{animate:false});
 }
+function formulaire(){
+ const f=$('creer');f.hidden=!admin;if(!admin)return;
+ f.innerHTML=`<div class="c"><h3>🛠️ Créer une sortie</h3><select id="ar">${routes.map((r,i)=>`<option value="${i}">${r.n}</option>`).join('')}</select>
+  <select id="ac"><option value="">Sortie libre</option>${clubs.map(c=>`<option>${c.n}</option>`).join('')}</select><input type="datetime-local" id="ad"><button id="ao">Créer la sortie</button><div class="sub" id="am"></div></div>`;
+ $('ao').onclick=()=>{const q=$('ad').value;if(!q)return alert('Choisis une date et une heure');
+  sorties.unshift({id:Date.now().toString(36),r:routes[$('ar').value].n,q,c:$('ac').value,par:me.p});save('sorties',sorties);
+  act='';off=false;pos=null;view();$('am').textContent='Sortie créée ✓ (voir ci-dessous)'};
+}
 function list(){
  const a=act, v=$('v').value.trim().toLowerCase();
  const rs=routes.filter(r=>(!a||r.a===a)&&(r.v+' '+r.n).toLowerCase().includes(v)&&(!off||r.o));
@@ -291,9 +299,11 @@ $('app').onclick=$('club').onclick=async e=>{
 const tab=t=>{if(t!=='pro'&&!me)t='app';
  for(const[id,b]of[['app','n1'],['club','n3'],['stat','n4'],['pro','n2']]){$(id).hidden=id!==t;$(b).className=id===t?'on':''}
  document.querySelector('.hero').hidden=t!=='app';
- if(t==='stat')stats();else if(t==='club')listClubs();else if(t==='app'&&me)list();scrollTo(0,0)};
+ if(t==='stat')stats();else if(t==='club')listClubs();else if(t==='app'&&me){formulaire();list()}scrollTo(0,0)};
 $('n1').onclick=()=>tab('app');$('n3').onclick=()=>tab('club');$('n4').onclick=()=>tab('stat');$('n2').onclick=()=>tab('pro');
-$('adm').onchange=e=>{admin=e.target.checked;if(me)list()};
+$('adm').onchange=e=>{admin=e.target.checked;
+ if(!me){e.target.checked=admin=false;return alert('Crée d’abord ton profil (pseudo et âge)')}
+ tab('app');if(admin)$('creer').scrollIntoView({behavior:'smooth'})};
 $('bipb').onclick=()=>{$('bip').hidden=!$('bip').hidden};
 $('bipx').onclick=()=>{$('bip').hidden=true};
 $('go').onclick=ask;$('q').onkeydown=e=>{if(e.key==='Enter')ask()};
