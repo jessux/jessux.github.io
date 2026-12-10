@@ -23,6 +23,8 @@ button{cursor:pointer}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="shim.js"></script>
 </head>
 <body>
@@ -72,7 +74,7 @@ button{cursor:pointer}
 <style>
 .back{margin:4px 0 12px}
 .map{background:var(--map);border-radius:18px;overflow:hidden;border:1px solid var(--line)}
-.map svg{display:block;width:100%;height:auto}
+.map>svg{display:block;width:100%;height:auto}
 .prof svg{display:block;width:100%;height:70px}
 .info{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}
 .info:last-child{border-bottom:0}
@@ -138,6 +140,9 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
 .bipcard .ic{font-size:44px;line-height:1;flex:none;width:64px;height:64px;border-radius:32px;background:var(--acc);display:flex;align-items:center;justify-content:center}
 .wrap{padding-bottom:130px}
 [hidden]{display:none!important}
+#rmap.real{height:300px}#rmap .leaflet-container,#rmap.real{font:inherit}
+@media (prefers-color-scheme:dark){#rmap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.95) contrast(.9)}}
+:root[data-theme=light] #rmap .leaflet-tile-pane{filter:none}
 .golive{display:flex;gap:14px;align-items:center;width:100%;background:var(--acc);color:#fff;border:0;border-radius:20px;padding:16px 18px;margin:0 0 12px;text-align:left;cursor:pointer;box-shadow:0 10px 30px rgba(232,80,26,.35)}
 .golive>span:first-child{font-size:30px;width:56px;height:56px;border-radius:28px;background:#fff;color:var(--acc);display:flex;align-items:center;justify-content:center;flex:none}
 .golive b{display:block;font:700 22px/1.1 'Space Grotesk',Inter,sans-serif}.golive small{display:block;font-size:13px;opacity:.92}
@@ -1123,7 +1128,7 @@ function routeRateBlock(rt) {
 function routeView(rt) {
   const pts = decode(rt.track), l = locOf(rt), d = distTo(rt), au = authorOf(rt), lk = likesOf(rt.id).length, myDone = me ? doneList(me).filter(x => x.routeId === rt.id) : [];
   let h = `<button class="btn sm back" data-act="back">← Retour</button>
-  <div class="map">${thumb(rt, 1)}</div>
+  <div class="map" id="rmap" data-id="${esc(rt.id)}">${thumb(rt, 1)}</div>${rt.estimated ? '<p class="small mute" id="roadKm" style="margin:6px 0 0"></p>' : ''}
   <div style="margin:14px 0 4px">${sportTags(rt)}</div>
   <h1 style="font-size:28px;margin:6px 0 4px">${esc(rt.name)}</h1>
   ${avgLine(routeAvg(rt))}
@@ -1150,6 +1155,32 @@ function routeView(rt) {
     : view.report === rt.id ? `<div class="card" style="margin-top:20px"><b>Signaler ce parcours</b><div style="display:grid;gap:6px;margin-top:10px">${REPORT_R.map(([k, t]) => `<button class="btn sm" data-act="report" data-id="${esc(rt.id)}:${k}" style="justify-content:flex-start">${esc(t)}</button>`).join('')}</div><button class="btn sm" data-act="reportCancel" style="margin-top:8px">Annuler</button></div>`
     : `<button class="btn sm" data-act="reportOpen" data-id="${esc(rt.id)}" style="margin-top:20px;color:var(--mute)">Signaler un problème</button>`;
   return h;
+}
+
+/* ---------- vraie carte (OpenStreetMap) ---------- */
+const geoCache = {};
+async function roadGeom(rt) {
+  const wp = rt.waypoints || []; if (wp.length < 2 && !(rt.loop && wp.length)) return null;
+  const key = rt.id + (rt.updatedAt || ''); if (key in geoCache) return geoCache[key];
+  const pts = (rt.loop ? [...wp, wp[0]] : wp).map(w => `${w.lo},${w.la}`).join(';'), prof = sportsOf(rt).some(isBike) ? 'routed-bike' : 'routed-foot';
+  try { const r = await (await fetch(`https://routing.openstreetmap.de/${prof}/route/v1/driving/${pts}?overview=full&geometries=geojson`)).json(), c = r.routes && r.routes[0];
+    return geoCache[key] = c ? { line: c.geometry.coordinates.map(([lo, la]) => [la, lo]), km: c.distance / 1000 } : null; } catch (e) { return null; }
+}
+async function drawMap() {
+  const el = $('#rmap'); if (!el || !window.L) return; const rt = routes.find(r => r.id === el.dataset.id); if (!rt) return;
+  el.innerHTML = ''; el.classList.add('real');
+  const m = L.map(el, { scrollWheelZoom: false });
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap' }).addTo(m);
+  const wp = (rt.waypoints || []).map(w => [w.la, w.lo]), pts = decode(rt.track).map(p => [p[0], p[1]]);
+  const line = rt.estimated ? (rt.loop && wp.length ? [...wp, wp[0]] : wp) : pts;
+  if (!line.length) { m.setView([46.6, 2.4], 5); return; }
+  const poly = L.polyline(line, { color: '#E8501A', weight: 5, opacity: .9, dashArray: rt.estimated ? '8 8' : null }).addTo(m);
+  const dot = (p, i, n) => L.circleMarker(p, { radius: i ? 7 : 9, color: '#fff', weight: 3, fillColor: i ? '#E8501A' : '#12161C', fillOpacity: 1 }).bindTooltip(n || 'Départ').addTo(m);
+  if (rt.waypoints && rt.waypoints.length) rt.waypoints.forEach((w, i) => dot([w.la, w.lo], i, w.n)); else dot(pts[0], 0);
+  m.fitBounds(poly.getBounds(), { padding: [28, 28] });
+  if (rt.estimated) { const g = await roadGeom(rt); const n = $('#roadKm');
+    if (g && el.isConnected) { poly.setLatLngs(g.line).setStyle({ dashArray: null }); m.fitBounds(poly.getBounds(), { padding: [28, 28] }); if (n) n.textContent = `Itinéraire par les routes et chemins : ${nf(g.km, 1)} km (calculé par OpenStreetMap)`; }
+    else if (n) n.textContent = 'Tracé approximatif entre les étapes.'; }
 }
 
 /* ---------- profil public ---------- */
@@ -1265,6 +1296,7 @@ function render() {
   else if (view.name === 'bip') { if (!(app.dataset.v === 'bip' && (listening || (document.activeElement && document.activeElement.id === 'bipQ')))) app.innerHTML = bipView(); }
   else { app.innerHTML = view.name === 'community' ? communityView() : view.name === 'lib' ? libView() : view.name === 'stats' ? statsView() : view.name === 'share' ? shareView() : view.name === 'live' ? liveView() : listView(); if (view.name === 'lib' && exTab === 'map') bindMap(); }
   app.dataset.v = view.name + (view.id || '');
+  if (view.name === 'rv') drawMap();
   checkNewBadges();
   const card = view.name === 'list' && $('.bipcard'), fab = $('#bipBtn');
   if (render.io) { render.io.disconnect(); render.io = null; } fab.classList.remove('off');
