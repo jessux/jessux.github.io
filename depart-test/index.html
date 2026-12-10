@@ -62,8 +62,8 @@ button{cursor:pointer}
 </style>
 <div class="wrap">
   <header class="top">
-    <div><div class="brand">Départ<i>.</i></div><div class="club" id="club">Les parcours de la communauté · vélo, course, trail, rando &amp; marche</div></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"><button class="btn sm" id="homeBtn" hidden>Accueil</button><button class="btn sm p" id="newBtn" hidden>+ Créer</button><button class="btn sm" id="meBtn" hidden>Mon profil</button></div>
+    <div class="brand">Départ<i>.</i></div>
+    <div style="display:flex;gap:6px;justify-content:flex-end"><button class="btn sm" id="homeBtn" hidden>Accueil</button><button class="btn sm p" id="newBtn" hidden>+ Créer</button><button class="btn sm" id="meBtn" hidden>Mon profil</button></div>
   </header>
   <main id="app"><div class="card empty"><p class="mute">Chargement des parcours…</p></div></main>
 </div>
@@ -140,13 +140,22 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
 .bipcard .ic{font-size:44px;line-height:1;flex:none;width:64px;height:64px;border-radius:32px;background:var(--acc);display:flex;align-items:center;justify-content:center}
 .wrap{padding-bottom:130px}
 [hidden]{display:none!important}
+.chips.hs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-left:-14px;margin-right:-14px;padding:2px 14px;scroll-snap-type:x proximity}.chips.hs::-webkit-scrollbar{display:none}.chips.hs .chip{flex:none;scroll-snap-align:start}
+.top{padding:12px 0 6px}.brand{font-size:26px}
+.bipcard{padding:12px 14px}.bipcard .ic{width:48px;height:48px;font-size:30px}.bipcard b{font-size:18px!important}
+.kv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--card);border:1px solid var(--line);border-radius:16px;margin:12px 0}
+.kv>div{padding:10px 4px;text-align:center;border-left:1px solid var(--line)}.kv>div:first-child{border-left:0}
+.kv b{display:block;font:700 18px/1.1 'Space Grotesk',Inter,sans-serif;white-space:nowrap}.kv b small{font-size:12px;font-weight:600}.kv span{font-size:11px;color:var(--mute)}
+.acts{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;margin:0 0 12px}.acts .btn{padding:0 8px;font-size:14px}
+.notes{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin:0 0 12px;font-size:14px;color:var(--mute)}.notes summary{font-weight:600;color:var(--ink);cursor:pointer}
+.golive{padding:12px 14px}.golive>span:first-child{width:44px;height:44px;font-size:22px}.golive b{font-size:20px}
 #bipBtn{min-height:56px;padding:6px 18px 6px 10px;border-width:2px}#bipBtn .ic{font-size:28px}#bipBtn b{font-size:17px}#bipBtn small{font-size:11px}
 #bipBtn.mini{width:56px;height:56px;min-height:56px;padding:0;justify-content:center;border-radius:28px}#bipBtn.mini>span:last-child{display:none}#bipBtn.mini .ic{font-size:26px}
 .tmap{position:relative;overflow:hidden;aspect-ratio:320/176;background:var(--map)}.tmap img{position:absolute;max-width:none}
 .tsvg{position:absolute;inset:0;width:100%!important;height:100%!important}.tcopy{position:absolute;right:3px;bottom:1px;font-size:8px;color:#555;background:#fff9;padding:0 3px;border-radius:3px}
 .tile .th .tmap{height:110px;aspect-ratio:auto}
 @media (prefers-color-scheme:dark){.tmap img{filter:invert(1) hue-rotate(180deg) brightness(.95) contrast(.9)}}:root[data-theme=light] .tmap img{filter:none}
-#rmap.real{height:300px}#rmap .leaflet-container,#rmap.real{font:inherit}
+#rmap.real{height:220px}#rmap .leaflet-container,#rmap.real{font:inherit}
 @media (prefers-color-scheme:dark){#rmap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.95) contrast(.9)}}
 :root[data-theme=light] #rmap .leaflet-tile-pane{filter:none}
 .golive{display:flex;gap:14px;align-items:center;width:100%;background:var(--acc);color:#fff;border:0;border-radius:20px;padding:16px 18px;margin:0 0 12px;text-align:left;cursor:pointer;box-shadow:0 10px 30px rgba(232,80,26,.35)}
@@ -699,14 +708,15 @@ function libResults() {
   if (!L.length) return `<div class="card empty"><h2 style="font-size:20px">Aucun parcours ne correspond</h2><p class="mute">${here && lf.radius ? 'Élargissez le rayon, ou ' : ''}changez les filtres.</p><button class="btn" data-act="lfReset">Effacer les filtres</button></div>`;
   return `<p class="small mute" style="margin:0 0 10px">${L.length} parcours${here && lf.radius ? ' dans un rayon de ' + lf.radius + ' km' : ''}</p>` + L.map(({ r, l, d }) => routeCard(r, l, d)).join('');
 }
-const sportChips = () => [['', 'Toutes'], ...SPORTS.map(x => [x[0], x[1]])].map(([k, l]) => `<button class="chip" data-act="exSport" data-id="${k}" aria-pressed="${k ? lf.sports.includes(k) : !lf.sports.length}">${l}</button>`).join('');
+const SP_E = { course: '🏃', trail: '⛰️', rando: '🥾', marche: '🚶', route: '🚴', gravel: '🪨', vtt: '🚵', cx: '🌲' };
+const sportChips = () => [['', '✨ Toutes'], ...SPORTS.map(x => [x[0], SP_E[x[0]] + ' ' + x[1]])].map(([k, l]) => `<button class="chip" data-act="exSport" data-id="${k}" aria-pressed="${k ? lf.sports.includes(k) : !lf.sports.length}">${l}</button>`).join('');
 function libView() {
   const tab = (k, l) => `<button type="button" data-act="exTab" data-id="${k}" aria-pressed="${exTab === k}">${l}</button>`;
   let h = `<button class="btn sm back" data-act="home">← Accueil</button>
   <h1 style="font-size:28px;margin:4px 0 6px">Prêt pour le départ ?</h1>
   <p class="mute" style="margin:0 0 12px">Une envie de bouger ? Choisissez votre sport, on s'occupe du reste.</p>
   <div class="sec" style="margin-top:6px">1 · Mes activités <span style="text-transform:none;letter-spacing:0;font-weight:500">(plusieurs choix possibles)</span></div>
-  <div class="chips" style="margin:0 0 4px" role="group" aria-label="Activités">${sportChips()}</div>
+  <div class="chips hs" style="margin:0 0 4px" role="group" aria-label="Activités">${sportChips()}</div>
   <div class="sec">2 · Où ?</div>
   <div class="card">
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
@@ -1084,19 +1094,15 @@ function communityView() {
 function listView() {
   let h = me && loaded.profiles && !hasProfile() ? `<div class="card" style="border-color:var(--acc)"><div class="row" style="flex-wrap:wrap"><div style="flex:1 1 220px"><h2 style="font-size:20px">Bienvenue !</h2><div class="small mute">Choisissez un pseudo pour aimer, noter, publier des parcours et suivre d'autres sportifs. Aucune adresse e-mail n'est demandée.</div></div><button class="btn p" data-act="profile">C'est parti</button></div></div>` : '';
   const nR = routes.filter(sportOk).length;
-  h += `<p class="mute" style="margin:6px 0 2px">${hasProfile() ? 'Bonjour ' + esc(nm(me)) + ' 👋' : 'Bienvenue'}</p>
-  <h1 style="font-size:34px;margin:0 0 6px;line-height:1.1">Prêt pour le départ ?</h1>
-  <p class="mute" style="margin:0 0 14px">Une envie de bouger ? Choisissez votre sport, on s'occupe du reste.</p>
-  <div class="card" style="padding:18px">
-    <div class="sec" style="margin-top:0">Mes activités <span style="text-transform:none;letter-spacing:0;font-weight:500">(plusieurs choix possibles)</span></div>
-    <div class="chips" style="margin:0 0 14px" role="group" aria-label="Activités">${sportChips()}</div>
+  h += `<h1 style="font-size:26px;margin:6px 0 12px;line-height:1.15">${hasProfile() ? 'Salut ' + esc(nm(me)) + ' 👋<br>' : ''}On sort où ?</h1>
+  <div class="card" style="padding:14px">
+    <div class="chips hs" style="margin:0 0 12px" role="group" aria-label="Activités">${sportChips()}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <button class="btn p" data-act="goNear" style="flex:1 1 160px">📍 Près de moi</button>
-      <button class="btn" data-act="goOut" style="flex:1 1 160px">Choisir une ville →</button>
+      <button class="btn p" data-act="goNear" style="flex:1">📍 Près de moi</button>
+      <button class="btn" data-act="goOut" style="flex:1">🏙️ Une ville</button>
     </div>
-    ${routes.length ? `<p class="small mute" style="margin:10px 0 0">${nR} parcours ${lf.sports.length ? 'pour ' + esc(lf.sports.map(sportLabel).join(', ')) : 'partagés par la communauté'}</p>` : ''}
   </div>
-  <button class="bipcard" data-act="bip"><span class="ic" aria-hidden="true">💨</span><span style="flex:1"><b style="display:block;font:700 22px/1.15 'Space Grotesk',Inter,sans-serif">Demandez à Bip bip</b><span style="display:block;color:#D3D7DC;margin-top:4px">« Une marche d'1 h autour de moi, fais-moi 5 propositions »${dict ? ' · à l\'écrit ou à la voix 🎤' : ''}</span></span><span aria-hidden="true" style="font-size:26px">→</span></button>`;
+  <button class="bipcard" data-act="bip"><span class="ic" aria-hidden="true">💨</span><span style="flex:1"><b style="display:block;font:700 22px/1.15 'Space Grotesk',Inter,sans-serif">Demandez à Bip bip</b><span style="display:block;color:#D3D7DC;margin-top:2px;font-size:14px">Trouve ou crée un parcours${dict ? ' · 🎤' : ''}</span></span><span aria-hidden="true" style="font-size:26px">→</span></button>`;
   if (hasProfile()) { const l = levelOf(me), nx = nextLevel(me), nb = BADGES.filter(b => !hasBadge(me, b)).sort((a, b) => b.v(me) / b.goal - a.v(me) / a.goal)[0];
     h += `<button class="myprog" data-act="openUser" data-id="${esc(me)}" style="--lc:${l.c}"><span style="font-size:36px">${l.e}</span><span style="flex:1"><b style="display:block;font:700 17px 'Space Grotesk',sans-serif">${esc(l.n)} · ${nf(pointsOf(me))} pts</b><span class="small mute">${nx ? `Encore ${nx.need} parcours pour devenir ${nx.l.e} ${esc(nx.l.n)}` : 'Niveau maximum !'}${nb ? ` · Prochain badge : ${nb.e} ${esc(nb.n)}` : ''}</span><span class="lvbar" style="display:block;margin:8px 0 0;height:8px"><i style="width:${nx ? Math.min(100, Math.round(rhythm(me) / nx.l.min * 100)) : 100}%"></i></span></span><span aria-hidden="true">→</span></button>`; }
   const R = routes.filter(sportOk), fol = me ? following(me) : [];
@@ -1137,15 +1143,14 @@ function mapLinks(r) {
     ...(fr ? [['IGN Géoportail', `https://www.geoportail.gouv.fr/carte?c=${lo},${la}&z=14&permalink=yes`, 'Cartes IGN, idéal pour la randonnée et le trail']] : []),
     ['OpenTopoMap', `https://opentopomap.org/#map=14/${la}/${lo}`, 'Carte topographique avec le relief'],
     ...(sportsOf(r).some(isBike) ? [['CyclOSM', `https://www.cyclosm.org/#map=14/${la}/${lo}/cyclosm`, 'Carte pensée pour le vélo']] : [['Waymarked Trails', `https://hiking.waymarkedtrails.org/#?map=14/${la}/${lo}`, 'Sentiers balisés de randonnée']])];
-  return `<div class="sec">Voir sur une carte</div><div class="apps" style="margin-top:0">${L.map(([n, u, t]) => `<a class="app" href="${esc(u)}" target="_blank" rel="noopener">${ICON.pin}<div style="flex:1"><b>${n}</b><span class="small mute">${t}</span></div><span aria-hidden="true">↗</span></a>`).join('')}
+  return `<details class="notes"><summary>Ouvrir dans une autre appli de cartes</summary><div class="apps">${L.map(([n, u, t]) => `<a class="app" href="${esc(u)}" target="_blank" rel="noopener">${ICON.pin}<div style="flex:1"><b>${n}</b><span class="small mute">${t}</span></div><span aria-hidden="true">↗</span></a>`).join('')}
     <a class="app" href="https://gpx.studio/" target="_blank" rel="noopener">${ICON.route}<div style="flex:1"><b>gpx.studio</b><span class="small mute">Pour voir tout le tracé sur fond IGN ou OpenStreetMap : téléchargez le GPX puis ouvrez-le sur ce site</span></div><span aria-hidden="true">↗</span></a></div>
-    <p class="small mute">Ces cartes s'ouvrent au point de départ du parcours (point noir).</p>`;
+</details>`;
 }
 function routeRateBlock(rt) {
   const a = routeAvg(rt), mine = me ? ratings.find(x => x.uid === me && !x.ride && x.routeId === rt.id) : null;
   let h = `<div class="sec">Avis</div><div class="card">${a.n ? avgLine(a).replace('margin-top:2px', 'margin:0 0 4px') : '<p class="small mute" style="margin:0">Pas encore de note.</p>'}`;
-  if (me && canWrite !== false) h += `<div style="border-top:1px solid var(--line);margin-top:10px;padding-top:4px"><p class="small mute" style="margin:6px 0 0">Votre avis, en un geste, sans commentaire :</p>
-    ${rateRow('diff', 'Difficulté', mine && mine.diff, DIFF_L, DIFF_E)}${rateRow('beauty', 'Beauté du paysage', mine && mine.beauty, BEAU_L, BEAU_E)}<p class="small mute" style="margin:2px 0 0">Touchez à nouveau votre choix pour l'annuler.</p></div>`;
+  if (me && canWrite !== false) h += `<div style="border-top:1px solid var(--line);margin-top:10px;padding-top:4px">${rateRow('diff', 'Difficulté', mine && mine.diff, DIFF_L, DIFF_E)}${rateRow('beauty', 'Beauté du paysage', mine && mine.beauty, BEAU_L, BEAU_E)}</div>`;
   return h + '</div>';
 }
 function routeView(rt) {
@@ -1153,21 +1158,18 @@ function routeView(rt) {
   let h = `<button class="btn sm back" data-act="back">← Retour</button>
   <div class="map" id="rmap" data-id="${esc(rt.id)}">${thumb(rt, 1)}</div>${rt.estimated ? '<p class="small mute" id="roadKm" style="margin:6px 0 0"></p>' : ''}
   <div style="margin:14px 0 4px">${sportTags(rt)}</div>
-  <h1 style="font-size:28px;margin:6px 0 4px">${esc(rt.name)}</h1>
+  <h1 style="font-size:22px;margin:6px 0 4px">${esc(rt.name)}</h1>
   ${avgLine(routeAvg(rt))}
   <p class="small mute" style="margin:6px 0 0">${esc(locLine(l))}${d != null ? ' · <b style="color:var(--ink)">' + kmAway(d) + '</b>' : ''}</p>
   ${au ? `<div class="row" style="margin:10px 0 12px;flex-wrap:wrap"><div style="display:flex;gap:8px;align-items:center"><span class="small mute">Créé par</span>${userChip(au)}</div>${followBtn(au, true)}</div>` : ''}
   ${offCard(rt)}
-  <div class="stats" style="margin-bottom:12px"><div class="card" style="margin:0;padding:10px"><b>${rt.estimated ? '≈ ' : ''}${km(rt.distance)}</b><span>distance</span></div><div class="card" style="margin:0;padding:10px"><b>${rt.elev ? nf(rt.elev) + ' m' : '—'}</b><span>D+</span></div><div class="card" style="margin:0;padding:10px"><b>${donesOf(rt.id)}</b><span>fois fait</span></div><div class="card" style="margin:0;padding:10px"><b>${lk}</b><span>J'aime</span></div></div>
+  <div class="kv"><div><b>${km(rt.distance).replace(' km', '')}<small> km</small></b><span>${rt.estimated ? 'environ' : 'distance'}</span></div><div><b>${rt.elev ? nf(rt.elev) + '<small> m</small>' : '—'}</b><span>D+</span></div><div><b>${donesOf(rt.id)}</b><span>faits</span></div><div><b>${lk}</b><span>J'aime</span></div></div>
+  <button class="golive" data-act="liveGo" data-id="${esc(rt.id)}"><span aria-hidden="true">▶</span><span><b>J'y vais !</b><small>GPS en direct + coach Bip bip</small></span></button>
+  <div class="acts">${rt.track ? `<button class="btn" data-act="gpxRoute" data-id="${esc(rt.id)}">⬇ GPX</button>` : ''}<button class="btn like" data-act="like" data-id="${esc(rt.id)}" aria-pressed="${iLike(rt.id)}">${iLike(rt.id) ? '♥' : '♡'} J'aime</button><button class="btn" data-act="share" data-id="r:${esc(rt.id)}">↗ Partager</button></div>
   ${rt.estimated ? '' : profileSvg(pts)}
-  ${rt.notes ? `<p style="white-space:pre-line">${esc(rt.notes)}</p>` : ''}
-  <div style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0">
-    ${rt.track ? `<button class="btn p" data-act="gpxRoute" data-id="${esc(rt.id)}">Télécharger le GPX</button>` : ''}
-    <button class="btn like" data-act="like" data-id="${esc(rt.id)}" aria-pressed="${iLike(rt.id)}">${iLike(rt.id) ? '♥' : '♡'} J'aime</button>
-    <button class="btn" data-act="share" data-id="r:${esc(rt.id)}">Partager</button></div>
-  <button class="golive" data-act="liveGo" data-id="${esc(rt.id)}"><span aria-hidden="true">▶</span><span><b>J'y vais !</b><small>Suivi GPS en direct, Bip bip vous coache à la voix</small></span></button>
-  <div class="card"><div class="row" style="flex-wrap:wrap"><div style="flex:1 1 200px"><b>Pas de suivi ? Vous l'avez fait ?</b><div class="small mute">${myDone.length ? `Déjà ${myDone.length} fois, dernière le ${new Date(myDone[0].at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}. ` : ''}Chaque sortie s'ajoute à vos statistiques.</div></div>
-    <button class="btn d" data-act="done" data-id="${esc(rt.id)}">✓ J'ai fait ce parcours</button></div>
+  ${rt.notes ? `<details class="notes"><summary>Description</summary><p style="white-space:pre-line;margin:6px 0 0">${esc(rt.notes)}</p></details>` : ''}
+  <div class="card"><div class="row" style="flex-wrap:wrap"><div style="flex:1 1 200px"><b>Déjà fait sans suivi ?</b>${myDone.length ? `<div class="small mute">${myDone.length} fois, dernière le ${new Date(myDone[0].at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}</div>` : ''}</div>
+    <button class="btn d" data-act="done" data-id="${esc(rt.id)}">✓ Je l'ai fait</button></div>
     ${myDone.length ? `<button class="btn sm" data-act="defi" data-id="r:${esc(rt.id)}" style="margin:8px 8px 0 0">🎬 Défier un ami</button>` : ''}${myDone.length && !myDone[0].legacy ? `<button class="btn sm" data-act="undone" data-id="${esc(myDone[0].id)}" style="margin-top:8px">Annuler la dernière</button>` : ''}</div>
   ${routeRateBlock(rt)}
   ${mapLinks(rt)}`;
