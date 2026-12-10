@@ -41,6 +41,9 @@ button{background:#2f7350;border-color:#2f7350;border-radius:12px}
 button[data-join]{background:var(--a);border-color:var(--a)}button[data-join].on{background:#fff;color:#2f7350}
 .date{background:#ffefe0;border:0;border-radius:12px;padding:.5rem 0}
 nav button{background:none;border:0;border-radius:0}
+.imp{display:block;text-align:center;border:2px dashed #c9c3b4;border-radius:14px;padding:.8rem;margin:.6rem 0;cursor:pointer;font-weight:600}
+button.sel{background:#ffefe0;border-color:var(--a)}.btns button[data-rate]{background:#fff;border-color:var(--line);padding:.5rem 0;font-size:1.3rem}.btns button.sel{background:#ffefe0;border-color:var(--a)}
+nav button{padding:1rem .3rem;font-size:.82rem}
 </style>
 <header><b>départ<i>.</i></b><span>Démo · données fictives</span></header>
 <div class="hero"><svg viewBox="0 0 400 190" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -53,6 +56,7 @@ nav button{background:none;border:0;border-radius:0}
 <div><h1>Ta prochaine sortie,<br>près de chez toi</h1></div></div>
 <div id="app"></div>
 <div id="club" hidden></div>
+<div id="stat" hidden></div>
 <div id="pro" hidden>
 <h2>Organisateurs d'épreuves</h2><p>Faites découvrir votre parcours avant le jour J.</p>
 <div class="c"><h3>Fiche officielle</h3><div class="price">Gratuit</div>Badge, parcours vérifié, date et lien d'inscription.</div>
@@ -60,7 +64,7 @@ nav button{background:none;border:0;border-radius:0}
 <div class="c"><h3>Épreuve Pro</h3><div class="price">600 à 1 500 €</div><small>par an</small><br>En plus : statistiques agrégées et notifications aux inscrits.</div>
 <small>Tarifs indicatifs, à confirmer.</small></div>
 <label class="sub"><input type="checkbox" id="adm" style="width:auto"> Mode administrateur (démo)</label>
-<nav><button id="n1" class="on">Sorties</button><button id="n3">Mes clubs</button><button id="n2">Organisateurs</button></nav>
+<nav><button id="n1" class="on">Sorties</button><button id="n3">Mes clubs</button><button id="n4">Mes stats</button><button id="n2">Organisateurs</button></nav>
 <script>
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -71,12 +75,14 @@ const routes=[
  {n:"Crêtes du Semnoz (exemple)",a:"Trail",v:"Annecy",i:"18 km, 900 m D+",d:4,p:5},
  {n:"Semi des berges (exemple)",a:"Course à pied",v:"Annecy",i:"21 km, plat",d:2,p:4,o:1},
  {n:"Boucle des forêts (exemple)",a:"VTT",v:"Chambéry",i:"25 km, 600 m D+",d:3,p:4}];
-let me=load('me',null), joined=load('joined',[]);
+let me=load('me',null), joined=load('joined',[]), done=load('done',{});
+routes.push(...load('mesRoutes',[]));
+const smileys=['😌','🙂','😅','😰','🥵'];
 let act='',pos=null,admin=false;
 const clubs=[{n:'Club démo',v:'Annecy',a:'Vélo route'},{n:'Traileurs démo',v:'Annecy',a:'Trail'},{n:'VTT démo',v:'Chambéry',a:'VTT'}];
 let mine=load('clubs',[]);
 const villes={Annecy:[45.899,6.129],'Chambéry':[45.564,5.917]};
-const dist=v=>{const R=Math.PI/180,[a,b]=villes[v],[c,d]=pos;return Math.round(12742*Math.asin(Math.sqrt(Math.sin((a-c)*R/2)**2+Math.cos(a*R)*Math.cos(c*R)*Math.sin((b-d)*R/2)**2)))};
+const dist=r=>{const R=Math.PI/180,[a,b]=r.c||villes[r.v],[c,d]=pos;return Math.round(12742*Math.asin(Math.sqrt(Math.sin((a-c)*R/2)**2+Math.cos(a*R)*Math.cos(c*R)*Math.sin((b-d)*R/2)**2)))};
 let sorties=load('sorties',[{id:'demo',r:"Tour du lac (exemple)",q:"2026-12-19T09:00",c:"Club démo",par:"Alex"}]);
 // Une sortie partagée voyage dans le lien : pas besoin de serveur
 try{ if(location.hash.startsWith('#s=')){
@@ -90,23 +96,45 @@ function view(){
   $('ok').onclick=()=>{const p=$('p').value.trim(),g=+$('g').value;if(p&&g>=15&&g<=99){me={p,g};save('me',me);view()}else alert('Pseudo et âge (15 à 99) requis')};return}
  $('app').innerHTML=`<h2>Où sors-tu, ${esc(me.p)} ?</h2><div><div class="chips">${['',...new Set(routes.map(r=>r.a))].map(a=>`<button data-act="${a}" class="${a===act?'on':''}">${({'':'✨ Tout','Vélo route':'🚴','Trail':'⛰️','Course à pied':'🏃','VTT':'🚵'})[a]}${a?' '+a:''}</button>`).join('')}</div>
   <button id="geo">📍 Autour de moi</button><input id="v" placeholder="Ville (ex. Annecy)"></div>
-  <h2>Sorties</h2><div id="s"></div><h2>Parcours</h2><div id="r"></div>`;
- $('v').oninput=list; list();
+  <label class="imp">＋ Ajouter mon parcours (fichier GPX)<input type="file" id="gpx" accept=".gpx" hidden></label><h2>Sorties</h2><div id="s"></div><h2>Parcours</h2><div id="r"></div>`;
+ $('v').oninput=list; $('gpx').onchange=importGpx; list();
  $('geo').onclick=()=>{const b=$('geo'),ko=()=>b.textContent='Position indisponible : saisis une ville';
   if(!navigator.geolocation)return ko(); b.textContent='Localisation…';
   navigator.geolocation.getCurrentPosition(p=>{pos=[p.coords.latitude,p.coords.longitude];b.textContent='📍 Triés du plus proche au plus loin';list()},ko,{timeout:10000})};
 }
-const trace=i=>{const d=['M40 85C90 20 150 110 220 55S330 30 360 75','M40 95L100 50 150 75 220 22 290 80 360 40','M40 65C110 125 190 15 270 55S340 85 360 50','M40 40C100 15 90 100 180 90S280 8 360 80'][i];
- return `<svg class="m" viewBox="0 0 400 120" preserveAspectRatio="xMidYMid slice"><g fill="none" stroke="#d9ded5">${[0,1,2,3,4,5,6].map(k=>`<path d="M-10 ${k*24-10}C90 ${k*24+25} 220 ${k*24-35} 410 ${k*24+8}"/>`).join('')}</g><path d="${d}" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#e8531f" stroke-width="3.5" stroke-linecap="round"/><circle cx="40" cy="${[85,95,65,40][i]}" r="6" fill="#111418" stroke="#fff" stroke-width="2.5"/></svg>`};
+const trace=i=>{const d=routes[i].t||['M40 85C90 20 150 110 220 55S330 30 360 75','M40 95L100 50 150 75 220 22 290 80 360 40','M40 65C110 125 190 15 270 55S340 85 360 50','M40 40C100 15 90 100 180 90S280 8 360 80'][i];
+ return `<svg class="m" viewBox="0 0 400 120" preserveAspectRatio="xMidYMid slice"><g fill="none" stroke="#d9ded5">${[0,1,2,3,4,5,6].map(k=>`<path d="M-10 ${k*24-10}C90 ${k*24+25} 220 ${k*24-35} 410 ${k*24+8}"/>`).join('')}</g><path d="${d}" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#e8531f" stroke-width="3.5" stroke-linecap="round"/><circle cx="${d.slice(1).split(/[ CLS]/)[0]}" cy="${d.slice(1).split(/[ CLS]/)[1]}" r="6" fill="#111418" stroke="#fff" stroke-width="2.5"/></svg>`};
+async function importGpx(e){
+ const f=e.target.files[0]; if(!f)return;
+ const x=new DOMParser().parseFromString(await f.text(),'application/xml');
+ const p=[...x.querySelectorAll('trkpt,rtept')].map(n=>[+n.getAttribute('lat'),+n.getAttribute('lon'),+(n.querySelector('ele')?.textContent??NaN)]).filter(q=>isFinite(q[0])&&isFinite(q[1]));
+ if(p.length<2||f.size>15e6)return alert('Fichier GPX illisible ou trop gros');
+ const R=Math.PI/180;let km=0,up=0,ref=NaN;
+ p.forEach((q,i)=>{if(i){const o=p[i-1];km+=12742*Math.asin(Math.sqrt(Math.sin((q[0]-o[0])*R/2)**2+Math.cos(q[0]*R)*Math.cos(o[0]*R)*Math.sin((q[1]-o[1])*R/2)**2))}
+  const h=q[2];if(!isFinite(h))return;if(!isFinite(ref)||ref-h>3)ref=h;else if(h-ref>3){up+=h-ref;ref=h}});
+ const xs=p.map(q=>q[1]*Math.cos(p[0][0]*R)),ys=p.map(q=>-q[0]),mx=Math.min(...xs),my=Math.min(...ys),k=Math.min(340/(Math.max(...xs)-mx||1e-9),90/(Math.max(...ys)-my||1e-9));
+ const step=Math.ceil(p.length/200);
+ const t='M'+p.map((_,i)=>i).filter(i=>i%step===0||i===p.length-1).map(i=>(200+(xs[i]-(mx+Math.max(...xs))/2)*k).toFixed(1)+' '+(60+(ys[i]-(my+Math.max(...ys))/2)*k).toFixed(1)).join('L');
+ let n=f.name.replace(/\.gpx$/i,'').replace(/[<>&"']/g,' ').slice(0,60)||'Mon parcours';
+ while(routes.some(r=>r.n===n))n+=' (bis)';
+ const mes=load('mesRoutes',[]),r={n,a:prompt('Activité : Vélo route, Trail, Course à pied ou VTT ?','Trail'),v:'Mon parcours',i:`${km.toFixed(1)} km, ${Math.round(up)} m D+`,c:[p[0][0],p[0][1]],t};
+ if(!['Vélo route','Trail','Course à pied','VTT'].includes(r.a))r.a='Trail';
+ mes.push(r);save('mesRoutes',mes);routes.push(r);view();
+}
+function stats(){
+ const L=routes.filter(r=>r.n in done),som=f=>Math.round(L.reduce((t,r)=>t+(f(r.i.split(', '))||0),0));
+ $('stat').innerHTML=`<h2>Mes statistiques</h2><div class="c"><div class="stats"><div><b>${L.length}</b><small>Parcours faits</small></div><div><b>${som(x=>parseFloat(x[0]))} km</b><small>Distance</small></div><div><b>${som(x=>parseFloat(x[1]))} m</b><small>Dénivelé +</small></div></div></div>`+(L.length?'':'<p>Touche « J\'ai fait ce parcours » après ta sortie.</p>');
+}
 function list(){
  const a=act, v=$('v').value.trim().toLowerCase();
  const rs=routes.filter(r=>(!a||r.a===a)&&r.v.toLowerCase().includes(v));
- if(pos)rs.sort((x,y)=>dist(x.v)-dist(y.v));
+ if(pos)rs.sort((x,y)=>dist(x)-dist(y));
  $('r').innerHTML=rs.map(r=>{const i=routes.indexOf(r),[km,dp]=r.i.split(', ');return `<div class="c">${trace(i)}${r.o?'<span class="o">Parcours officiel (démo)</span>':''}
-  <h3>${r.n}</h3><div class="sub">${r.a} · ${r.v}${pos?` · à ${dist(r.v)} km de toi`:''}</div>
-  <div class="stats"><div><b>${km}</b><small>Distance</small></div><div><b>${dp}</b><small>Relief</small></div><div><b>${r.d}/5</b><small>Difficulté</small></div><div><b>${r.p}/5</b><small>Paysage</small></div></div>
+  <h3>${r.n}</h3><div class="sub">${r.a} · ${r.v}${pos?` · à ${dist(r)} km de toi`:''}</div>
+  <div class="stats"><div><b>${km}</b><small>Distance</small></div><div><b>${dp}</b><small>Relief</small></div>${r.d?`<div><b>${r.d}/5</b><small>Difficulté</small></div><div><b>${r.p}/5</b><small>Paysage</small></div>`:''}</div>
+  <button data-done="${i}" class="${r.n in done?'on':''}">${r.n in done?'Fait ✓ (annuler)':"J'ai fait ce parcours"}</button>${r.n in done?`<div class="sub">Difficile ?</div><div class="btns">${smileys.map((e,k)=>`<button data-rate="${i}:${k+1}" class="${done[r.n]===k+1?'sel':''}" aria-label="Difficulté ${k+1} sur 5">${e}</button>`).join('')}</div>`:''}
   ${admin?`<select id="k${i}"><option value="">Sortie libre</option>${clubs.map(c=>`<option>${c.n}</option>`).join('')}</select><input type="datetime-local" id="d${i}"><button data-new="${i}">Créer la sortie</button>`:''}</div>`}).join('')||'<p>Aucun parcours.</p>';
- $('s').innerHTML=sorties.filter(s=>rs.some(r=>r.n===s.r)).map(card).join('')||'<p>Aucune sortie.</p>';
+ $('s').innerHTML=sorties.filter(s=>rs.some(r=>r.n===s.r)||(!a&&!v&&!routes.some(r=>r.n===s.r))).map(card).join('')||'<p>Aucune sortie.</p>';
 }
 function card(s){const t=new Date(s.q),on=joined.includes(s.id);return `<div class="c"><div class="row"><div class="date"><b>${t.getDate()}</b><small>${t.toLocaleString('fr-FR',{month:'short'})}</small></div>
   <div class="grow"><h3>${esc(s.r)}</h3><div class="sub">${t.toLocaleString('fr-FR',{hour:'2-digit',minute:'2-digit'})} · ${esc(s.c||'Sortie libre')} · par ${esc(s.par)}</div></div></div>
@@ -120,7 +148,9 @@ function listClubs(){
   +'<h2>Leurs sorties</h2>'+(prochaines.map(card).join('')||'<p>Rejoins un club pour voir ses sorties.</p>');
 }
 $('app').onclick=$('club').onclick=async e=>{
- const {join,share,new:n,act:c,club}=e.target.dataset;
+ const {join,share,new:n,act:c,club,done:f,rate}=e.target.dataset;
+ if(f){const k=routes[f].n;k in done?delete done[k]:done[k]=0;save('done',done);return list()}
+ if(rate){const [i,k]=rate.split(':');done[routes[i].n]=+k;save('done',done);return list()}
  if(club){mine=mine.includes(club)?mine.filter(x=>x!==club):[...mine,club];save('clubs',mine);return listClubs()}
  if(c!==undefined){act=c;document.querySelectorAll('[data-act]').forEach(b=>b.className=b.dataset.act===c?'on':'');list()}
  if(join){joined=joined.includes(join)?joined.filter(x=>x!==join):[...joined,join];save('joined',joined);$('club').hidden?list():listClubs()}
@@ -130,10 +160,10 @@ $('app').onclick=$('club').onclick=async e=>{
   try{await navigator.share({title:'Départ',url})}catch{prompt('Copie ce lien',url)}}
 };
 const tab=t=>{if(t!=='pro'&&!me)t='app';
- for(const[id,b]of[['app','n1'],['club','n3'],['pro','n2']]){$(id).hidden=id!==t;$(b).className=id===t?'on':''}
+ for(const[id,b]of[['app','n1'],['club','n3'],['stat','n4'],['pro','n2']]){$(id).hidden=id!==t;$(b).className=id===t?'on':''}
  document.querySelector('.hero').hidden=t!=='app';
- if(t==='club')listClubs();else if(t==='app'&&me)list();scrollTo(0,0)};
-$('n1').onclick=()=>tab('app');$('n3').onclick=()=>tab('club');$('n2').onclick=()=>tab('pro');
+ if(t==='stat')stats();else if(t==='club')listClubs();else if(t==='app'&&me)list();scrollTo(0,0)};
+$('n1').onclick=()=>tab('app');$('n3').onclick=()=>tab('club');$('n4').onclick=()=>tab('stat');$('n2').onclick=()=>tab('pro');
 $('adm').onchange=e=>{admin=e.target.checked;if(me)list()};
 view();
 </script>
