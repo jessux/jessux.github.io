@@ -61,12 +61,26 @@ button{cursor:pointer}
 .sec{font:700 12px Inter,sans-serif;letter-spacing:.8px;color:var(--mute);text-transform:uppercase;margin:24px 0 10px}
 .empty{text-align:center;padding:32px 16px}
 .fab{position:fixed;right:max(16px,calc(50% - 264px));bottom:20px;z-index:5;min-height:56px;padding:0 22px;border-radius:28px;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.ni{display:none}
+/* Téléphone : navigation en barre fixe en bas, toujours les 3 mêmes onglets */
+@media (max-width:720px){
+  .nav{position:fixed;left:0;right:0;bottom:0;z-index:7;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px!important;background:var(--card);border-top:1px solid var(--line);padding:4px 8px calc(4px + env(safe-area-inset-bottom))}
+  .nav .btn{display:flex!important;flex-direction:column;gap:2px;min-height:56px;padding:4px;border:0;border-radius:12px;background:none;color:var(--mute);font-size:12px}
+  .nav .btn span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .nav .btn[aria-current=page]{color:var(--acc-ink);background:var(--acc-soft)}
+  .nav .ni{display:block}
+  .nav .pl{display:none}
+  .wrap{padding-bottom:calc(150px + env(safe-area-inset-bottom))!important}
+  .bipfab,.fab{bottom:calc(76px + env(safe-area-inset-bottom))!important}
+  #toast{bottom:calc(150px + env(safe-area-inset-bottom))!important}
+  .bipin{bottom:calc(65px + env(safe-area-inset-bottom))!important}
+}
 .note{font-size:13px;color:var(--mute);background:var(--soft);border-radius:12px;padding:10px 12px;margin:12px 0}
 </style>
 <div class="wrap">
   <header class="top">
     <div class="brand">Départ<i>.</i></div>
-    <div style="display:flex;gap:6px;justify-content:flex-end"><button class="btn sm" id="homeBtn" hidden>Accueil</button><button class="btn sm p" id="newBtn" hidden>+ Créer</button><button class="btn sm" id="meBtn" hidden>Mon profil</button></div>
+    <nav class="nav" aria-label="Navigation" style="display:flex;gap:6px;justify-content:flex-end"><button class="btn sm" id="homeBtn" hidden><svg class="ni" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg><span>Accueil</span></button><button class="btn sm p" id="newBtn" hidden><svg class="ni" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg><span><b class="pl">+ </b>Créer</span></button><button class="btn sm" id="meBtn" hidden><svg class="ni" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg><span class="nl">Mon profil</span></button></nav>
   </header>
   <main id="app"><div class="card empty"><p class="mute">Chargement des parcours…</p></div></main>
 </div>
@@ -1343,7 +1357,9 @@ function render() {
   $('#homeBtn').hidden = view.name === 'list';
   $('#newBtn').hidden = !me || view.name === 'route' || view.name === 'build';
   $('#bipBtn').hidden = !db || ['bip', 'route', 'build', 'profile', 'live'].includes(view.name);
-  $('#meBtn').hidden = !me; $('#meBtn').textContent = hasProfile() ? nm(me) : 'Mon profil';
+  $('#meBtn').hidden = !me; $('#meBtn .nl').textContent = hasProfile() ? nm(me) : 'Mon profil';
+  const cur = (id, on) => $(id).setAttribute('aria-current', on ? 'page' : 'false');
+  cur('#homeBtn', view.name === 'list'); cur('#newBtn', view.name === 'route' || view.name === 'build'); cur('#meBtn', view.name === 'profile' || (view.name === 'user' && view.id === me));
   const isForm = view.name === 'route';
   const keep = isForm || view.name === 'build' || view.name === 'profile' || view.name === 'lib';
   if (keep && app.dataset.v === view.name + (view.id || '') && document.activeElement && app.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
