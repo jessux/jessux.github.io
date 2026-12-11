@@ -234,7 +234,9 @@ const traceChoice = () => { try { return localStorage.getItem('depart-traces'); 
 const traceSet = v => { try { localStorage.setItem('depart-traces', v); } catch (e) {} };
 
 let db = null, user = null, dl = null, me = null, admin = false, canWrite = null;
-let osmRoutes = [], osmDone = new Set();
+let osmRoutes = [], osmDone = new Set(), osmTotal = 0;
+const osmIdx = fetch('osm/index.json').then(r => r.json()).catch(() => ({}));
+osmIdx.then(i => { osmTotal = Object.values(i).reduce((a, b) => a + b, 0); });
 let routes = [], likes = [], ratings = [], follows = [], dones = [], reports = [], pseudos = {}, loaded = { routes: false, profiles: false };
 let view = { name: 'list' }, draft = null, busy = false;
 let towns = null, townsLoading = null;
@@ -433,9 +435,11 @@ const iFollow = u => !!me && follows.some(f => f.from === me && f.to === u);
 const routesOf = u => routes.filter(r => authorOf(r) === u).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 const people = () => Object.keys(pseudos).filter(u => pseudos[u] && pseudos[u].pseudo);
 const avatar = (u, size = 28) => `<i style="width:${size}px;height:${size}px;border-radius:${size / 2}px;font-size:${Math.round(size * 0.4)}px">${esc(initials(nm(u)))}</i>`;
-const userChip = u => u ? `<button class="av" data-act="openUser" data-id="${esc(u)}" style="border:0;cursor:pointer">${avatar(u)}<b>${esc(nm(u))}</b>${pseudos[u] ? ' <span aria-hidden="true" title="' + esc(levelOf(u).n) + '">' + levelOf(u).e + '</span>' : ''}</button>` : '';
+const userChip = u => u ? `<button class="av" data-act="openUser" data-id="${esc(u)}" style="border:0;cursor:pointer">${avatar(u)}<b>${esc(nm(u))}</b>${pseudos[u] && u !== 'osm' ? ' <span aria-hidden="true" title="' + esc(levelOf(u).n) + '">' + levelOf(u).e + '</span>' : ''}</button>` : '';
+// nombre de parcours d'un auteur ; pour OpenStreetMap, le total France (seuls ceux autour du lieu choisi sont chargés)
+const nRoutes = u => u === 'osm' && osmTotal ? osmTotal : routesOf(u).length;
 function followBtn(u, sm = false) {
-  if (!u || u === me || !me) return '';
+  if (!u || u === me || !me || u === 'osm') return '';  // s'abonner à OSM noierait le fil « Sportifs suivis »
   const on = iFollow(u);
   return `<button class="btn${sm ? ' sm' : ''}${on ? ' ok' : ' p'}" data-act="follow" data-id="${esc(u)}" aria-pressed="${on}">${on ? 'Abonné ✓' : '+ Suivre'}</button>`;
 }
@@ -679,7 +683,7 @@ function tile(r) {
 }
 const tileRow = L => `<div class="rowscroll">${L.map(tile).join('')}</div>`;
 function personCard(u) {
-  const nR = routesOf(u).length, nF = followers(u).length, p = pseudos[u] || {};
+  const nR = nf(nRoutes(u)), nF = followers(u).length, p = pseudos[u] || {};
   return `<div class="card"><div class="row"><button class="av" data-act="openUser" data-id="${esc(u)}" style="border:0;cursor:pointer;background:none;padding:0;gap:12px;flex:1;text-align:left">${avatar(u, 44)}<span><b style="font-size:16px;display:block">${esc(nm(u))}</b>${lvlTag(u)} <span class="small mute">${nR} parcours · ${nF} abonné${nF > 1 ? 's' : ''}${(p.sports || []).length ? ' · ' + esc(p.sports.map(sportLabel).join(', ')) : ''}</span></span></button>${followBtn(u, true)}</div></div>`;
 }
 function libPeople() {
@@ -1093,7 +1097,7 @@ const badgeOf = id => BADGES.find(b => b.id === id);
 const hasBadge = (u, b) => b.v(u) >= b.goal;
 const badgesOf = u => BADGES.filter(b => hasBadge(u, b));
 const vitrineOf = u => ((pseudos[u] || {}).vitrine || []).map(badgeOf).filter(b => b && hasBadge(u, b)).slice(0, 3);
-const lvlTag = u => { const l = levelOf(u); return `<span class="lvl" style="--lc:${l.c}" title="${esc(l.n)}">${l.e} ${esc(l.n)}</span>`; };
+const lvlTag = u => { if (u === 'osm') return ''; const l = levelOf(u); return `<span class="lvl" style="--lc:${l.c}" title="${esc(l.n)}">${l.e} ${esc(l.n)}</span>`; };
 function levelCard(u, mine) {
   const l = levelOf(u), nx = nextLevel(u), r = rhythm(u), pct = nx ? Math.min(100, Math.round(r / nx.l.min * 100)) : 100, pts = pointsOf(u), ptm = pointsOf(u, monthStart());
   return `<div class="card lvcard" style="--lc:${l.c}"><div class="row" style="align-items:flex-start"><div><div class="small mute" style="font-weight:700;letter-spacing:.5px;text-transform:uppercase">Niveau</div><h2 style="font-size:24px;margin:4px 0 2px">${l.e} ${esc(l.n)}</h2><div class="small mute">${esc(l.d)}</div></div>
@@ -1292,10 +1296,10 @@ function userView(u) {
     ${vitrineOf(u).length ? `<div class="vitrine">${vitrineOf(u).map(b => `<span title="${esc(b.d)}">${b.e} ${esc(b.n)}</span>`).join('')}</div>` : ''}
     ${(p.sports || []).length ? `<div style="margin:6px 0">${p.sports.map(sportTag).join(' ')}</div>` : ''}
     ${p.bio ? `<p style="margin:8px 0 0;white-space:pre-line">${esc(p.bio)}</p>` : ''}
-    <div class="stats" style="margin-top:16px"><div><b>${R.length}</b><span>parcours</span></div><div><b>${F.length}</b><span>abonné${F.length > 1 ? 's' : ''}</span></div><div><b>${G.length}</b><span>abonnement${G.length > 1 ? 's' : ''}</span></div><div><b>${lk}</b><span>J'aime reçus</span></div></div>
+    <div class="stats" style="margin-top:16px"><div><b>${nf(nRoutes(u))}</b><span>parcours</span></div><div><b>${F.length}</b><span>abonné${F.length > 1 ? 's' : ''}</span></div><div><b>${G.length}</b><span>abonnement${G.length > 1 ? 's' : ''}</span></div><div><b>${lk}</b><span>J'aime reçus</span></div></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:16px">${mine ? `<button class="btn" data-act="profile">Modifier mon profil</button><button class="btn" data-act="stats">Mes statistiques</button>` : followBtn(u)}<button class="btn${mine ? ' p' : ''}" data-act="share" data-id="u:${esc(u)}">Partager ${mine ? 'mon' : 'ce'} profil</button></div>
-    <p class="small mute" style="margin:12px 0 0">Code profil : <b style="letter-spacing:1px">${codeOf(u)}</b>${totKm ? ' · ' + nf(totKm) + ' km de parcours publiés' : ''}</p></div>
-  ${levelCard(u, mine)}${badgesBlock(u, mine)}${mine ? pointsHelp() : ''}`;
+    <p class="small mute" style="margin:12px 0 0">Code profil : <b style="letter-spacing:1px">${codeOf(u)}</b>${totKm && u !== 'osm' ? ' · ' + nf(totKm) + ' km de parcours publiés' : ''}</p></div>
+  ${u === 'osm' ? '' : levelCard(u, mine) + badgesBlock(u, mine)}${mine ? pointsHelp() : ''}`;
   if (mine) { const S = doneList(me).map(x => ({ x, rt: routes.find(r => r.id === x.routeId) })).filter(o => o.rt);
     h += `<div class="sec">Mes sorties · ${S.length}</div>` + (S.length ? S.slice(0, 30).map(({ x, rt }) => { const s = x.sport || sportsOf(rt)[0], k = x.km || rt.distance || 0;
       return `<div class="card"><div class="row" style="gap:12px;align-items:flex-start"><div style="flex:1"><div>${sportTag(s)}${x.live ? ' <span class="tag t-done">GPS</span>' : ''}</div>
@@ -1303,7 +1307,9 @@ function userView(u) {
         <div class="small mute">${new Date(x.at).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'long' })} · ${rt.estimated && !x.live ? '≈ ' : ''}${km(k)}${x.sec ? ' · ' + clock(x.sec * 1000) : ''}</div></div>
         <button class="btn p sm" data-act="defi" data-id="d:${esc(x.id)}">🎬 Défier</button></div></div>`; }).join('')
       : `<p class="small mute">Faites un parcours avec « J'y vais ! » ou « J'ai fait ce parcours » : il apparaîtra ici, prêt à être partagé.</p>`); }
-  h += `<div class="sec">${mine ? 'Mes parcours' : 'Ses parcours'} · ${R.length}</div>` + (R.length ? R.map(r => routeCard(r)).join('') : `<p class="small mute">${mine ? 'Vous n\'avez encore publié aucun parcours.' : 'Aucun parcours publié pour l\'instant.'}</p>${mine ? '<button class="btn p" data-act="newRoute">+ Créer un parcours</button>' : ''}`);
+  // ponytail: OSM = des centaines de parcours chargés ; on montre les 50 plus proches du lieu choisi
+  const RL = u === 'osm' ? [...R].sort((a, b) => (distTo(a) ?? 1e9) - (distTo(b) ?? 1e9)).slice(0, 50) : R;
+  h += `<div class="sec">${mine ? 'Mes parcours' : u === 'osm' ? (here ? 'Autour de ' + esc(here.label) : 'Chargés') : 'Ses parcours'} · ${R.length}</div>` + (R.length ? RL.map(r => routeCard(r)).join('') : `<p class="small mute">${mine ? 'Vous n\'avez encore publié aucun parcours.' : 'Aucun parcours publié pour l\'instant.'}</p>${mine ? '<button class="btn p" data-act="newRoute">+ Créer un parcours</button>' : ''}`);
   if (mine) {
     h += `<div class="sec">Mes abonnements · ${G.length}</div>` + (G.length ? G.filter(x => pseudos[x]).map(personCard).join('') : `<p class="small mute">Vous ne suivez personne pour l'instant.</p><button class="btn sm" data-act="exPeople">Découvrir des créateurs</button>`);
     if (F.length) h += `<div class="sec">Mes abonnés · ${F.length}</div><div class="people">${F.map(userChip).join('')}</div>`;
@@ -1578,7 +1584,8 @@ async function osmLoad(cells) {
   if (!cells) { if (!here) return; cells = new Set();  // cases à moins de ~30 km du lieu (rayon de « Populaires »)
     for (const a of [-.3, .3]) for (const o of [-.4, .4]) cells.add(Math.floor(here.la + a) + '_' + Math.floor(here.lo + o)); }
   for (const c of cells) {
-    if (osmDone.has(c)) continue; osmDone.add(c);  // case absente (mer, étranger) : 404, on ne réessaie pas
+    if (osmDone.has(c)) continue; osmDone.add(c);
+    if (!(await osmIdx)[c]) continue;  // case vide ou hors France
     try { const res = await fetch('osm/' + c + '.json'); if (!res.ok) continue;
       const add = Object.entries((await res.json()).routes).map(([id, r]) => ({ id, ...r }));
       osmRoutes = osmRoutes.concat(add); routes = routes.concat(add); app.dataset.v = ''; render(); tryDeep(); } catch (e) { osmDone.delete(c); }
@@ -1604,7 +1611,7 @@ function tryDeep() {
   try { canWrite = user && user.can ? await user.can('data.write') : null; } catch (e) {}
   const fail = () => { clearTimeout(timer); app.innerHTML = '<div class="card empty"><h2 style="font-size:20px">Lecture impossible</h2><p class="mute">Les parcours ne sont pas accessibles avec votre accès actuel.</p></div>'; };
   db.collection('routes').onSnapshot(s => { clearTimeout(timer); routes = s.docs.map(d => ({ id: d.id, ...d.data() })).concat(osmRoutes); loaded.routes = true; render(); tryDeep(); setTimeout(geoPrefetch, 800); }, fail);
-  db.collection('profiles').onSnapshot(s => { const m = {}; s.docs.forEach(d => { m[d.id] = d.data(); }); m.osm = { pseudo: 'OpenStreetMap' }; pseudos = m; loaded.profiles = true; render(); tryDeep(); }, () => {});
+  db.collection('profiles').onSnapshot(s => { const m = {}; s.docs.forEach(d => { m[d.id] = d.data(); }); m.osm = { pseudo: 'OpenStreetMap', bio: 'Itinéraires balisés tracés par les contributeurs OpenStreetMap (licence ODbL). La liste ci-dessous montre ceux autour du lieu choisi.' }; pseudos = m; loaded.profiles = true; render(); tryDeep(); }, () => {});
   db.collection('ratings').onSnapshot(s => { ratings = s.docs.map(d => d.data()).filter(x => x && x.uid && x.routeId); render(); }, () => {});
   db.collection('likes').onSnapshot(s => { likes = s.docs.map(d => d.data()).filter(l => l && l.routeId && l.uid); render(); }, () => {});
   db.collection('follows').onSnapshot(s => { follows = s.docs.map(d => d.data()).filter(f => f && f.from && f.to); render(); }, () => {});
