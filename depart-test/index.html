@@ -433,7 +433,7 @@ const following = u => follows.filter(f => f.from === u).map(f => f.to);
 const followers = u => follows.filter(f => f.to === u).map(f => f.from);
 const iFollow = u => !!me && follows.some(f => f.from === me && f.to === u);
 const routesOf = u => routes.filter(r => authorOf(r) === u).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-const people = () => Object.keys(pseudos).filter(u => pseudos[u] && pseudos[u].pseudo);
+const people = () => Object.keys(pseudos).filter(u => u !== 'osm' && pseudos[u] && pseudos[u].pseudo);  // OSM : une source, pas un membre
 const avatar = (u, size = 28) => `<i style="width:${size}px;height:${size}px;border-radius:${size / 2}px;font-size:${Math.round(size * 0.4)}px">${esc(initials(nm(u)))}</i>`;
 const userChip = u => u ? `<button class="av" data-act="openUser" data-id="${esc(u)}" style="border:0;cursor:pointer">${avatar(u)}<b>${esc(nm(u))}</b>${pseudos[u] && u !== 'osm' ? ' <span aria-hidden="true" title="' + esc(levelOf(u).n) + '">' + levelOf(u).e + '</span>' : ''}</button>` : '';
 // nombre de parcours d'un auteur ; pour OpenStreetMap, le total France (seuls ceux autour du lieu choisi sont chargés)
@@ -1171,17 +1171,20 @@ function celebrate(msg) { const c = $('#confetti'); toast(msg); if (!c || matchM
 
 /* ---------- chiffres de la communauté ---------- */
 function communityView() {
-  const U = people(), C = U.filter(u => routesOf(u).length), withoutAuthor = routes.filter(r => !pseudos[authorOf(r)]).length;
-  const rows = SPORTS.map(([k, l]) => ({ k, label: l, n: routes.filter(r => sportsOf(r).includes(k)).length })).sort((a, b) => b.n - a.n);
+  // ponytail: seuls les parcours des membres ; les itinéraires OSM ne sont chargés qu'autour du lieu choisi, on n'en connaît que le total
+  const RC = routes.filter(r => r.createdBy !== 'osm');
+  const U = people(), C = U.filter(u => routesOf(u).length), withoutAuthor = RC.filter(r => !pseudos[authorOf(r)]).length;
+  const rows = SPORTS.map(([k, l]) => ({ k, label: l, n: RC.filter(r => sportsOf(r).includes(k)).length })).sort((a, b) => b.n - a.n);
   const big = (n, l, sub) => `<div class="fact"><div class="k">${l}</div><b style="font-size:34px">${nf(n)}</b>${sub ? `<p>${sub}</p>` : ''}</div>`;
   return `<h1 style="font-size:30px;margin:4px 0 6px">La communauté en chiffres</h1>
   <p class="mute" style="margin:0 0 14px">Mis à jour en direct, au ${new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}.</p>
   <div class="facts">
     ${big(U.length, 'Utilisateurs inscrits', 'profils avec un pseudo')}
     ${big(C.length, 'Créateurs', `ont publié au moins un parcours${U.length ? ' · ' + nf(C.length / U.length * 100) + ' % des inscrits' : ''}`)}
-    ${big(routes.length, 'Parcours publiés', `${nf(routes.reduce((s, r) => s + (r.distance || 0), 0))} km au total${withoutAuthor ? ` · dont ${withoutAuthor} d'un profil effacé` : ''}`)}
+    ${big(RC.length, 'Parcours publiés', `par les membres · ${nf(RC.reduce((s, r) => s + (r.distance || 0), 0))} km au total${withoutAuthor ? ` · dont ${withoutAuthor} d'un profil effacé` : ''}`)}
+    ${osmTotal ? big(osmTotal, 'Itinéraires balisés', 'importés d\'OpenStreetMap, partout en France') : ''}
   </div>
-  <div class="sec">Parcours par activité</div>
+  <div class="sec">Parcours des membres par activité</div>
   <div class="card">${bars(rows, r => r.n, r => r.n ? nf(r.n) + ' parcours' : '—')}
     <p class="small mute" style="margin:10px 0 0">Un parcours compte dans chacune de ses activités : le total des lignes peut dépasser le nombre de parcours.</p></div>
   <div class="sec">Classement du mois</div>${leaderboard()}
