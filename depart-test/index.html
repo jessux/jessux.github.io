@@ -624,7 +624,16 @@ const RADIUS = [['1', '1 km'], ['5', '5 km'], ['10', '10 km']]; // au-delà : ta
 const inR = (v, r) => { if (!r) return true; const [a, b] = r.split('-'); return (v || 0) >= +a && (b === '' || (v || 0) < +b); };
 const resetLf = () => { lf = { q: '', off: false, sports: lf.sports, country: '', region: '', dept: '', dist: '', elev: '', diff: '', radius: lf.radius, sort: here ? 'near' : 'pop' }; };
 const sportOk = r => !lf.sports.length || sportsOf(r).some(x => lf.sports.includes(x));
-function distTo(x) { if (!here) return null; const st = startOf(x); return st ? hav([here.la, here.lo], st) : null; }
+// distance au point du tracé le plus proche : un parcours qui part du village voisin mais passe près de chez soi compte ; mise en cache par lieu
+function distTo(x) {
+  if (!here) return null; const k = here.la + ',' + here.lo;
+  if (x._dk === k && x !== draft) return x._d;
+  const st = startOf(x); if (!st) return null;
+  let d = hav([here.la, here.lo], st);
+  // ponytail: aucun point n'est plus près que (départ − longueur) ; au-delà de 30 km on garde la distance au départ (tri approximatif loin du lieu)
+  if (d - (x.distance || 0) < 30) for (const p of (x.waypoints || []).length ? x.waypoints.map(w => [w.la, w.lo]) : decode(x.track)) d = Math.min(d, hav([here.la, here.lo], p));
+  x._dk = k; x._d = d; return d;
+}
 const kmAway = d => d == null ? '' : d < 1 ? 'à moins d\'1 km' : `à ${d < 10 ? nf(d, 1) : nf(d)} km`;
 function inRadius(x) { if (!here || !lf.radius) return true; const d = distTo(x); return d != null && d <= +lf.radius; }
 function libRoutes(geo = true) {
@@ -1564,21 +1573,21 @@ $('#meBtn').addEventListener('click', () => { if (hasProfile()) act('openUser', 
 /* ---------- lien partagé (#p=CODE ou #r=ID) ---------- */
 let deep = null;
 try { const s = (location.hash || '') + '&' + (location.search || '').replace(/^\?/, ''); const p = s.match(/[#&?]p=([A-Za-z0-9]{6})/), r = s.match(/[#&?]r=([\w-]+)/); deep = p ? { p: p[1].toUpperCase() } : r ? { r: r[1] } : null; } catch (e) {}
-/* ---------- itinéraires balisés OpenStreetMap, par zone (fichiers statiques osm/*.json) ---------- */
-// ponytail: liste de zones en dur ; passer à un index.json quand il y aura beaucoup de régions
-const OSM_ZONES = [['montpellier', 43.40, 3.55, 43.85, 4.20]];
-async function osmLoad(all) {
-  for (const [z, s, w, n, e] of OSM_ZONES) {
-    if (osmDone.has(z) || !(all || (here && here.la > s - .15 && here.la < n + .15 && here.lo > w - .2 && here.lo < e + .2))) continue;
-    osmDone.add(z);
-    try { const d = await (await fetch('osm/' + z + '.json')).json(), add = Object.entries(d.routes).map(([id, r]) => ({ id, ...r }));
-      osmRoutes = osmRoutes.concat(add); routes = routes.concat(add); app.dataset.v = ''; render(); tryDeep(); } catch (e) { osmDone.delete(z); }
+/* ---------- itinéraires balisés OpenStreetMap : un fichier statique par case de 1° (osm/<lat>_<lon>.json) ---------- */
+async function osmLoad(cells) {
+  if (!cells) { if (!here) return; cells = new Set();  // cases à moins de ~30 km du lieu (rayon de « Populaires »)
+    for (const a of [-.3, .3]) for (const o of [-.4, .4]) cells.add(Math.floor(here.la + a) + '_' + Math.floor(here.lo + o)); }
+  for (const c of cells) {
+    if (osmDone.has(c)) continue; osmDone.add(c);  // case absente (mer, étranger) : 404, on ne réessaie pas
+    try { const res = await fetch('osm/' + c + '.json'); if (!res.ok) continue;
+      const add = Object.entries((await res.json()).routes).map(([id, r]) => ({ id, ...r }));
+      osmRoutes = osmRoutes.concat(add); routes = routes.concat(add); app.dataset.v = ''; render(); tryDeep(); } catch (e) { osmDone.delete(c); }
   }
 }
 function tryDeep() {
   if (!deep) return;
   if (deep.p && loaded.profiles) { const u = uidByCode(deep.p); deep = null; if (u) go({ name: 'user', id: u }); }
-  else if (deep.r && loaded.routes) { const id = deep.r; if (/^osm/.test(id) && !routes.some(x => x.id === id) && osmDone.size < OSM_ZONES.length) { osmLoad(true); return; } deep = null; if (routes.some(x => x.id === id)) go({ name: 'rv', id }); }
+  else if (deep.r && loaded.routes) { const id = deep.r; const oc = id.match(/^osm_(-?\d+_-?\d+)_/); if (oc && !routes.some(x => x.id === id) && !osmDone.has(oc[1])) { osmLoad([oc[1]]); return; } deep = null; if (routes.some(x => x.id === id)) go({ name: 'rv', id }); }
 }
 
 /* ---------- démarrage ---------- */

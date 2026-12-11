@@ -136,10 +136,11 @@ def alti(P):
                                    'resource': 'ign_rge_alti_wld', 'zonly': 'true'}).encode()
     req = urllib.request.Request('https://data.geopf.fr/altimetrie/1.0/calcul/alti/rest/elevation.json', data=body,
                                  headers={'User-Agent': 'depart-route-import/1.0', 'Content-Type': 'application/json'})
-    for i in range(5):
+    for i in range(12):
         try: return [z for z in json.load(urllib.request.urlopen(req, timeout=60))['elevations'] if z > -1000]
-        except (urllib.error.HTTPError, urllib.error.URLError) as e:
-            print('IGN', e, 'nouvel essai', flush=True); time.sleep(10 * (i + 1))
+        except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError) as e:
+            if getattr(e, 'code', 0) != 429: print('IGN', e, 'nouvel essai', flush=True)
+            time.sleep(2 + 3 * i)
     raise SystemExit('IGN indisponible')
 
 assert gain([100, 102, 99, 110, 108, 120]) == 23
@@ -148,6 +149,7 @@ assert ordered([[[0, 0], [0, 1]], [[0, 2], [0, 1]]])[0] == [[0, 0], [0, 1], [0, 
 assert len(trail([[[0, 0], [0, 1]], [[0, 1], [0, 2]], [[0, 1], [1, 1]], [[1, 1], [0, 2]]])[0]) == 5  # boucle + branche
 assert dp([[0, 0], [0, 1e-6], [0, 1]], 1e-4) == [[0, 0], [0, 1]]
 
+CELL = __import__('os').path.basename(out).rsplit('.', 1)[0]  # osm/43_3.json -> 43_3
 towns = json.load(open(towns_p, encoding='utf-8'))
 def locate(la, lo):
     k = math.cos(la * math.pi / 180)
@@ -156,7 +158,7 @@ def locate(la, lo):
 
 try: prev = json.load(open(out, encoding='utf-8'))['routes']  # reprise : on garde le D+ déjà calculé
 except Exception: prev = {}
-res, skip = {}, {}
+res, skip, todo = {}, {}, []
 for el in json.load(open(raw, encoding='utf-8'))['elements']:
     t = el['tags']; name = (t.get('name') or t.get('ref') or '').strip()
     why = None
@@ -166,7 +168,9 @@ for el in json.load(open(raw, encoding='utf-8'))['elements']:
     if why: skip[why] = skip.get(why, 0) + 1; continue
     segs = [[[g['lat'], g['lon']] for g in m['geometry']] for m in el.get('members', [])
             if m['type'] == 'way' and m.get('geometry') and m.get('role', '') in ('', 'forward', 'backward', 'main')]
-    line, jump = ordered(segs); total = sum(length(x) for x in segs if len(x) > 1)
+    total = sum(length(x) for x in segs if len(x) > 1)
+    if 0.85 * total > MAXKM.get(SPORTS[t['route']][0], 50): skip['plusieurs jours'] = skip.get('plusieurs jours', 0) + 1; continue
+    line, jump = ordered(segs)
     if not line or jump > 0.03 * length(line): line, total = trail(segs)  # ordre OSM inutilisable : plus long trajet continu
     km = length(line) if line else 0
     sports = SPORTS[t['route']]
@@ -178,14 +182,10 @@ for el in json.load(open(raw, encoding='utf-8'))['elements']:
     loop = hav(line[0], line[-1]) < 0.3 or t.get('roundtrip') == 'yes'
     if t['route'] in ('hiking', 'foot', 'walking') and km <= 12 and 'marche' not in sports: sports = sports + ['marche']
     pts = thin(dp(line, 8e-5), 400)
-    rid = 'osm' + str(el['id'])
+    rid = f'osm_{CELL}_{el["id"]}'
     elev = (prev.get(rid) or {}).get('elev') or 0
     if not elev and str(t.get('ascent', '')).isdigit(): elev = int(t['ascent'])
-    if not elev:
-        z = alti(thin(line, 1000))  # ~1 point tous les 50 m sur 50 km
-        elev = gain(z) if z else 0
-        elev = elev or 1
-        time.sleep(0.3)
+    if not elev: todo.append((rid, thin(line, 600)))
     ref = t.get('ref', '')
     title = f'{ref} · {name}' if re.match(r'(GRP?|PR|EV|V)\s?\d', ref) and ref not in name else name  # « GR 74 · … », pas « PR · » ni « 3005 · »
     bits = [t.get('description', '').strip()]
@@ -195,6 +195,10 @@ for el in json.load(open(raw, encoding='utf-8'))['elements']:
     res[rid] = {'name': title[:120], 'sport': sports[0], 'sports': sports, 'track': ';'.join(f'{p[0]:.5f},{p[1]:.5f}' for p in pts),
                 'distance': round(km, 1), 'elev': elev, 'notes': ' '.join(b for b in bits if b)[:1500], 'waypoints': [], 'loop': loop,
                 'estimated': False, 'off': None, **locate(*line[0]), 'proposedBy': '', 'createdBy': 'osm', 'createdAt': 1, 'updatedAt': 1}
-    print(rid, sports[0], round(km, 1), 'km', elev, 'm', title, flush=True)
-    json.dump({'routes': res}, open(out, 'w', encoding='utf-8', newline=''), ensure_ascii=False, separators=(',', ':'))
+def elev_of(job):
+    z = alti(job[1]); return job[0], (gain(z) if z else 0) or 1
+from concurrent.futures import ThreadPoolExecutor
+with ThreadPoolExecutor(2) as ex:  # IGN répond 429 au-delà
+    for rid, e in ex.map(elev_of, todo): res[rid]['elev'] = e
+json.dump({'routes': res}, open(out, 'w', encoding='utf-8', newline=''), ensure_ascii=False, separators=(',', ':'))
 print(len(res), 'parcours ;', 'écartés :', skip)
