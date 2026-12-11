@@ -45,6 +45,7 @@ button{cursor:pointer}
 .btn:disabled{opacity:.5;cursor:default}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 16px}
 .chip{min-height:38px;padding:0 16px;border-radius:19px;border:1px solid var(--line);background:var(--card);font-size:14px;font-weight:600}
+.nav .btn:not(.p)[aria-current=page]{color:var(--acc-ink);background:var(--acc-soft);border-color:var(--acc-soft)}
 .chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:12px}
 .ride{display:block;width:100%;text-align:left;cursor:pointer}
@@ -80,7 +81,7 @@ button{cursor:pointer}
 <div class="wrap">
   <header class="top">
     <div class="brand">Départ<i>.</i></div>
-    <nav class="nav" aria-label="Navigation" style="display:flex;gap:6px;justify-content:flex-end"><button class="btn sm" id="homeBtn" hidden><svg class="ni" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg><span>Accueil</span></button><button class="btn sm" id="exBtn" hidden><svg class="ni" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>Explorer</span></button><button class="btn sm p" id="newBtn" hidden><svg class="ni" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg><span><b class="pl">+ </b>Créer</span></button><button class="btn sm" id="meBtn" hidden><svg class="ni" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg><span class="nl">Mon profil</span></button></nav>
+    <nav class="nav" aria-label="Navigation" style="display:flex;gap:6px;justify-content:flex-end"><button class="btn sm" id="homeBtn" hidden><svg class="ni" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg><span>Accueil</span></button><button class="btn sm" id="exBtn" hidden><svg class="ni" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>Explorer</span></button><button class="btn sm p" id="newBtn" hidden><svg class="ni" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg><span><b class="pl">+ </b>Créer</span></button><button class="btn sm" id="meBtn" hidden><svg class="ni" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg><span class="nl">Profil</span></button></nav>
   </header>
   <main id="app"><div class="card empty"><p class="mute">Chargement des parcours…</p></div></main>
 </div>
@@ -738,8 +739,7 @@ const SP_E = { course: '🏃', trail: '⛰️', rando: '🥾', marche: '🚶', r
 const sportChips = () => [['', '✨ Toutes'], ...SPORTS.map(x => [x[0], SP_E[x[0]] + ' ' + x[1]])].map(([k, l]) => `<button class="chip" data-act="exSport" data-id="${k}" aria-pressed="${k ? lf.sports.includes(k) : !lf.sports.length}">${l}</button>`).join('');
 function libView() {
   const tab = (k, l) => `<button type="button" data-act="exTab" data-id="${k}" aria-pressed="${exTab === k}">${l}</button>`;
-  let h = `<button class="btn sm back" data-act="home">← Accueil</button>
-  <h1 style="font-size:28px;margin:4px 0 6px">Prêt pour le départ ?</h1>
+  let h = `<h1 style="font-size:28px;margin:4px 0 6px">Prêt pour le départ ?</h1>
   <p class="mute" style="margin:0 0 12px">Une envie de bouger ? Choisissez votre sport, on s'occupe du reste.</p>
   <div class="sec" style="margin-top:6px">1 · Mes activités <span style="text-transform:none;letter-spacing:0;font-weight:500">(plusieurs choix possibles)</span></div>
   <div class="chips cz" style="margin:0 0 4px" role="group" aria-label="Activités">${sportChips()}</div>
@@ -1382,11 +1382,11 @@ function townResults() {
 let hist = [];
 function render() {
   try { localStorage.setItem('depart.here', JSON.stringify(here)); } catch (e) {}
-  $('#homeBtn').hidden = view.name === 'list';
-  $('#exBtn').hidden = view.name === 'lib';
-  $('#newBtn').hidden = !me || view.name === 'route' || view.name === 'build';
+  // menus toujours en haut et toujours les mêmes : la page en cours est surlignée au lieu d'être masquée
+  $('#homeBtn').hidden = $('#exBtn').hidden = false;
+  $('#newBtn').hidden = !me;
   $('#bipBtn').hidden = !db || ['bip', 'route', 'build', 'profile', 'live'].includes(view.name);
-  $('#meBtn').hidden = !me; $('#meBtn .nl').textContent = hasProfile() ? nm(me) : 'Mon profil';
+  $('#meBtn').hidden = !me;
   const cur = (id, on) => $(id).setAttribute('aria-current', on ? 'page' : 'false');
   cur('#homeBtn', view.name === 'list'); cur('#exBtn', view.name === 'lib'); cur('#newBtn', view.name === 'route' || view.name === 'build'); cur('#meBtn', view.name === 'profile' || (view.name === 'user' && view.id === me));
   const isForm = view.name === 'route';
@@ -1394,7 +1394,7 @@ function render() {
   if (keep && app.dataset.v === view.name + (view.id || '') && document.activeElement && app.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
   if (isForm) { if (app.dataset.v !== view.name + (view.id || '') || view.redraw) { if (!view.redraw) saveDraft(); app.innerHTML = routeFormView(); view.redraw = false; } }
   else if (view.name === 'build') { app.innerHTML = buildView(); townResults(); }
-  else if (view.name === 'rv') { const rt = routes.find(x => x.id === view.id); app.innerHTML = rt ? routeView(rt) : loaded.routes ? '<button class="btn sm back" data-act="home">← Accueil</button><div class="card empty">Ce parcours n\'existe plus.</div>' : '<div class="card empty mute">Chargement…</div>'; }
+  else if (view.name === 'rv') { const rt = routes.find(x => x.id === view.id); app.innerHTML = rt ? routeView(rt) : loaded.routes ? '<div class="card empty">Ce parcours n\'existe plus.</div>' : '<div class="card empty mute">Chargement…</div>'; }
   else if (view.name === 'user') { app.innerHTML = pseudos[view.id] ? userView(view.id) : '<button class="btn sm back" data-act="back">← Retour</button><div class="card empty">' + (loaded.profiles ? 'Ce profil n\'existe plus.' : 'Chargement…') + '</div>'; }
   else if (view.name === 'profile') { if (app.dataset.v !== 'profile' || view.redraw) { app.innerHTML = profileView(); view.redraw = false; } }
   else if (view.name === 'bip') { if (!(app.dataset.v === 'bip' && (listening || (document.activeElement && document.activeElement.id === 'bipQ')))) app.innerHTML = bipView(); }
