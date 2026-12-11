@@ -200,6 +200,8 @@ def elev_of(job):
 from concurrent.futures import ThreadPoolExecutor
 with ThreadPoolExecutor(2) as ex:  # IGN répond 429 au-delà
     for rid, e in ex.map(elev_of, todo): res[rid]['elev'] = e
+from osm_trail import trail_first
+for r in res.values(): trail_first(r)  # sentier technique (fort dénivelé) : trail en activité principale
 json.dump({'routes': res}, open(out + '.tmp', 'w', encoding='utf-8', newline=''), ensure_ascii=False, separators=(',', ':'))
 __import__('os').replace(out + '.tmp', out)  # jamais de fichier à moitié écrit pour la synchro
 print(len(res), 'parcours ;', 'écartés :', skip)
