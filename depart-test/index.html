@@ -1240,7 +1240,13 @@ function modBlock() {
 /* ---------- fiche parcours ---------- */
 function mapLinks(r) {
   const st = startOf(r); if (!st) return '';
-  const [la, lo] = st.map(v => +v.toFixed(5)), u = r.waypoints && r.waypoints.length ? gmapsUrl(r.waypoints, r.loop, sportsOf(r)[0]) : `https://www.google.com/maps/search/?api=1&query=${la},${lo}`;
+  const [la, lo] = st.map(v => +v.toFixed(5)), pts = decode(r.track);
+  // tracé GPS (OSM, GPX) : Google Maps ne sait pas afficher un tracé, on lui donne départ, arrivée et 8 points répartis le long du parcours (9 étapes max dans l'appli Google Maps)
+  // ponytail: Google recalcule le chemin entre ces points, il peut couper par une route ; le GPX reste le tracé exact
+  const loop = pts.length > 1 && hav(pts[0], pts[pts.length - 1]) < 0.3, n = 8;
+  const fromTrack = pts.length > 1 ? [...Array(n + 2)].map((_, i) => pts[Math.round(i * (pts.length - 1) / (n + 1))]).map(p => ({ la: +p[0].toFixed(5), lo: +p[1].toFixed(5) })) : null;
+  const u = r.waypoints && r.waypoints.length ? gmapsUrl(r.waypoints, r.loop, sportsOf(r)[0])
+    : fromTrack ? gmapsUrl(loop ? fromTrack.slice(0, -1) : fromTrack, loop, sportsOf(r)[0]) : `https://www.google.com/maps/search/?api=1&query=${la},${lo}`;
   // ponytail: seul Google Maps marchait vraiment ; les autres applis de cartes sont retirées
   return `<a class="app" href="${esc(u)}" target="_blank" rel="noopener" style="margin:0 0 12px">${ICON.pin}<div style="flex:1"><b>Ouvrir dans Google Maps</b><span class="small mute">Itinéraire ou point de départ</span></div><span aria-hidden="true">↗</span></a>`;
 }
