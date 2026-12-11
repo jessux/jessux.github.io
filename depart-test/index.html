@@ -157,6 +157,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
 .bipcard .ic{font-size:44px;line-height:1;flex:none;width:64px;height:64px;border-radius:32px;background:var(--acc);display:flex;align-items:center;justify-content:center}
 .wrap{padding-bottom:130px}
 [hidden]{display:none!important}
+.chips.cz{gap:6px}.chips.cz .chip{min-height:32px;padding:0 12px;font-size:13px}
 .chips.hs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-left:-14px;margin-right:-14px;padding:2px 14px;scroll-snap-type:x proximity}.chips.hs::-webkit-scrollbar{display:none}.chips.hs .chip{flex:none;scroll-snap-align:start}
 .top{padding:12px 0 6px}.brand{font-size:26px}
 .bipcard{padding:12px 14px}.bipcard .ic{width:48px;height:48px;font-size:30px}.bipcard b{font-size:18px!important}
@@ -612,12 +613,12 @@ function routeFormView() {
 }
 
 /* ---------- Explorer ---------- */
-let lf = { q: '', off: false, sports: [], country: '', region: '', dept: '', dist: '', elev: '', diff: '', radius: '50', sort: 'pop' };
-let exTab = 'routes', here = null, deptGeo = null, deptLoading = null, mapVB = null, mapSel = '';
+let lf = { q: '', off: false, sports: [], country: '', region: '', dept: '', dist: '', elev: '', diff: '', radius: '10', sort: 'pop' };
+let exTab = 'routes', here = (() => { try { return JSON.parse(localStorage.getItem('depart.here')); } catch (e) { return null; } })(), deptGeo = null, deptLoading = null, mapVB = null, mapSel = '';
 const DIFF_R = [['', 'Toutes'], ['1-2.5', 'Facile'], ['2.5-3.5', 'Moyen'], ['3.5-6', 'Difficile']];
 const DIST_R = [['', 'Toutes distances'], ['0-20', 'Moins de 20 km'], ['20-50', '20 à 50 km'], ['50-100', '50 à 100 km'], ['100-', 'Plus de 100 km']];
 const ELEV_R = [['', 'Tout dénivelé'], ['0-300', 'Moins de 300 m'], ['300-800', '300 à 800 m'], ['800-1500', '800 à 1 500 m'], ['1500-', 'Plus de 1 500 m']];
-const RADIUS = [['5', '5 km'], ['10', '10 km'], ['25', '25 km'], ['50', '50 km'], ['100', '100 km'], ['250', '250 km'], ['', 'Partout']];
+const RADIUS = [['1', '1 km'], ['5', '5 km'], ['10', '10 km']]; // au-delà : taper une autre ville
 const inR = (v, r) => { if (!r) return true; const [a, b] = r.split('-'); return (v || 0) >= +a && (b === '' || (v || 0) < +b); };
 const resetLf = () => { lf = { q: '', off: false, sports: lf.sports, country: '', region: '', dept: '', dist: '', elev: '', diff: '', radius: lf.radius, sort: here ? 'near' : 'pop' }; };
 const sportOk = r => !lf.sports.length || sportsOf(r).some(x => lf.sports.includes(x));
@@ -628,7 +629,7 @@ function libRoutes(geo = true) {
   const q = norm(lf.q);
   return routes.map(r => ({ r, l: locOf(r), d: distTo(r) })).filter(({ r, l }) =>
     sportOk(r) && (!lf.off || offOf(r)) && (!geo || ((!lf.country || l.country === lf.country) && (!lf.region || l.region === lf.region) && (!lf.dept || l.dept === lf.dept) && inRadius(r))) &&
-    inR(r.distance, lf.dist) && inR(r.elev, lf.elev) && (!lf.diff || (routeAvg(r).diff && inR(routeAvg(r).diff, lf.diff))) &&
+    inR(r.distance, lf.dist) && inR(elevOf(r), lf.elev) && (!lf.diff || (routeAvg(r).diff && inR(routeAvg(r).diff, lf.diff))) &&
     (!q || norm([r.name, l.city, deptLabel(l.dept), l.region, l.country, nm(authorOf(r)), (r.waypoints || []).map(w => w.n).join(' '), offOf(r) ? offOf(r).event + ' ' + offOf(r).org + ' officiel' : ''].join(' ')).includes(q)))
     .sort((a, b) => lf.sort === 'near' ? (a.d ?? 1e9) - (b.d ?? 1e9) : lf.sort === 'new' ? (b.r.createdAt || 0) - (a.r.createdAt || 0) : lf.sort === 'pop' ? score(b.r) - score(a.r) : lf.sort === 'dist' ? (a.r.distance || 0) - (b.r.distance || 0) : lf.sort === 'distd' ? (b.r.distance || 0) - (a.r.distance || 0) : lf.sort === 'elev' ? (b.r.elev || 0) - (a.r.elev || 0) : lf.sort === 'beauty' ? routeAvg(b.r).beauty - routeAvg(a.r).beauty : lf.sort === 'easy' ? (routeAvg(a.r).diff || 9) - (routeAvg(b.r).diff || 9) : lf.sort === 'hard' ? routeAvg(b.r).diff - routeAvg(a.r).diff : (a.r.name || '').localeCompare(b.r.name || '', 'fr'));
 }
@@ -655,14 +656,14 @@ function routeCard(r, l = locOf(r), d = distTo(r)) {
       <div style="flex:1">${sportTags(r)}
         <h2 style="font-size:18px;margin:6px 0 2px"><button data-act="openRoute" data-id="${esc(r.id)}" style="all:unset;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px">${esc(r.name)}</button></h2>
         ${avgLine(routeAvg(r))}
-        <div class="small mute">${r.estimated ? '≈ ' : ''}${km(r.distance)} · ${r.elev ? nf(r.elev) + ' m D+' : 'D+ inconnu'}${d != null ? ' · <b style="color:var(--ink)">' + kmAway(d) + '</b>' : ''}</div>
+        <div class="small mute">${r.estimated ? '≈ ' : ''}${km(r.distance)} · ${elevOf(r) ? nf(elevOf(r)) + ' m D+' : 'D+ inconnu'}${d != null ? ' · <b style="color:var(--ink)">' + kmAway(d) + '</b>' : ''}</div>
         ${locLine(l) ? `<div class="small mute">${esc(locLine(l))}</div>` : ''}
         <div class="small mute" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px">${authorOf(r) ? userChip(authorOf(r)) : ''}${lk ? `<span>♥ ${lk}</span>` : ''}${dn ? `<span>✓ ${dn} fait${dn > 1 ? 's' : ''}</span>` : ''}</div></div></div></div>`;
 }
 function tile(r) {
   return `<button class="tile" data-act="openRoute" data-id="${esc(r.id)}"><div class="th">${thumb(r, 4)}</div>
     <div class="tb2"><div style="margin-bottom:4px">${sportsOf(r).slice(0, 2).map(sportTag).join(' ')}${offOf(r) ? ' <span class="tag t-off">★</span>' : ''}</div>
-    <b>${esc(r.name)}</b><span class="small mute">${km(r.distance)}${r.elev ? ' · ' + nf(r.elev) + ' m D+' : ''}</span>
+    <b>${esc(r.name)}</b><span class="small mute">${km(r.distance)}${elevOf(r) ? ' · ' + nf(elevOf(r)) + ' m D+' : ''}</span>
     <span class="small mute">par ${esc(nm(authorOf(r)))}${likesOf(r.id).length ? ' · ♥ ' + likesOf(r.id).length : ''}</span></div></button>`;
 }
 const tileRow = L => `<div class="rowscroll">${L.map(tile).join('')}</div>`;
@@ -726,8 +727,13 @@ function libResults() {
   const L = libRoutes();
   if (!routes.length) return `<div class="card empty"><h2 style="font-size:20px">Aucun parcours pour l'instant</h2><p class="mute">Publiez le premier.</p><button class="btn p" data-act="newRoute">+ Créer un parcours</button></div>`;
   if (!L.length) return `<div class="card empty"><h2 style="font-size:20px">Aucun parcours ne correspond</h2><p class="mute">${here && lf.radius ? 'Élargissez le rayon, ou ' : ''}changez les filtres.</p><button class="btn" data-act="lfReset">Effacer les filtres</button></div>`;
-  return `<p class="small mute" style="margin:0 0 10px">${L.length} parcours${here && lf.radius ? ' dans un rayon de ' + lf.radius + ' km' : ''}</p>` + L.map(({ r, l, d }) => routeCard(r, l, d)).join('');
+  // ponytail: la page revient à 1 dès que les filtres ou le lieu changent (comparaison de leur JSON), sans toucher chaque handler
+  const key = JSON.stringify([lf, here]); if (key !== libPage.k) libPage = { k: key, n: 0 };
+  const pages = Math.ceil(L.length / PER_PAGE), p = Math.min(libPage.n, pages - 1);
+  const nav = pages > 1 ? `<div class="row" style="margin:12px 0"><button class="btn sm" data-act="libPage" data-id="${p - 1}"${p ? '' : ' disabled'}>← Précédent</button><span class="small mute">Page ${p + 1} / ${pages}</span><button class="btn sm" data-act="libPage" data-id="${p + 1}"${p < pages - 1 ? '' : ' disabled'}>Suivant →</button></div>` : '';
+  return `<p class="small mute" style="margin:0 0 10px">${L.length} parcours${here && lf.radius ? ' dans un rayon de ' + lf.radius + ' km' : ''}</p>` + L.slice(p * PER_PAGE, (p + 1) * PER_PAGE).map(({ r, l, d }) => routeCard(r, l, d)).join('') + nav;
 }
+const PER_PAGE = 10; let libPage = { k: '', n: 0 };
 const SP_E = { course: '🏃', trail: '⛰️', rando: '🥾', marche: '🚶', route: '🚴', gravel: '🪨', vtt: '🚵', cx: '🌲' };
 const sportChips = () => [['', '✨ Toutes'], ...SPORTS.map(x => [x[0], SP_E[x[0]] + ' ' + x[1]])].map(([k, l]) => `<button class="chip" data-act="exSport" data-id="${k}" aria-pressed="${k ? lf.sports.includes(k) : !lf.sports.length}">${l}</button>`).join('');
 function libView() {
@@ -736,12 +742,12 @@ function libView() {
   <h1 style="font-size:28px;margin:4px 0 6px">Prêt pour le départ ?</h1>
   <p class="mute" style="margin:0 0 12px">Une envie de bouger ? Choisissez votre sport, on s'occupe du reste.</p>
   <div class="sec" style="margin-top:6px">1 · Mes activités <span style="text-transform:none;letter-spacing:0;font-weight:500">(plusieurs choix possibles)</span></div>
-  <div class="chips hs" style="margin:0 0 4px" role="group" aria-label="Activités">${sportChips()}</div>
+  <div class="chips cz" style="margin:0 0 4px" role="group" aria-label="Activités">${sportChips()}</div>
   <div class="sec">2 · Où ?</div>
   <div class="card">
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
       <button class="btn d" data-act="nearMe">Près de moi</button>
-      <label class="f" style="margin:0;flex:1 1 200px">ou une ville<input id="placeQ" type="search" autocomplete="off" placeholder="Ex. : Montpellier" value=""></label>
+      <label class="f" style="margin:0;flex:1 1 200px">ou une ville<span style="display:flex;gap:6px"><input id="placeQ" type="search" autocomplete="off" placeholder="${dict ? 'Tapez ou dites 🎤' : 'Ex. : Montpellier'}" value="" style="flex:1">${dict ? `<button type="button" class="btn mic" id="placeMic" data-act="placeMic" aria-pressed="false" aria-label="Dire le nom de la ville">🎤</button>` : ''}</span></label>
       <label class="f" style="margin:0;width:110px">Rayon<select data-lf="radius">${RADIUS.map(([v, t]) => `<option value="${v}"${lf.radius === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
     </div>
     <div id="placeRes" class="small" style="margin-top:6px"></div>
@@ -848,11 +854,20 @@ function bipMic() {
   const q = $('#bipQ'); bipBase = bipDraft = q ? q.value : bipDraft;
   dict.start().catch(e => { listening = false; toast(e && e.code === 'not_granted' ? 'Micro refusé : vous pouvez écrire votre question' : 'Micro indisponible pour l\'instant'); if (e && e.code === 'not_granted') dict = null; app.dataset.v = ''; render(); });
 }
+// micro du champ ville (Explorer) : on dit « Montpellier », la première commune trouvée est choisie
+let micPlace = false;
+function placeHeard(text, final) { const q = $('#placeQ'); if (!q) return; q.value = text.trim().replace(/[.!?]$/, ''); placeResults(); if (final) dict.stop().catch(() => {}); }
+function placeMic() {
+  if (!dict) return; if (listening) { dict.stop().catch(() => {}); return; }
+  micPlace = true; loadTowns();
+  dict.start().catch(e => { micPlace = false; toast(e && e.code === 'not_granted' ? 'Micro refusé : tapez le nom de la ville' : 'Micro indisponible pour l\'instant'); });
+}
 function setupVoice() {
   if (dict) {
-    dict.onPartial(({ text }) => { bipDraft = (bipBase ? bipBase + ' ' : '') + text; const q = $('#bipQ'); if (q) q.value = bipDraft; });
-    dict.onFinal(({ text }) => { bipBase = bipDraft = (bipBase ? bipBase + ' ' : '') + text; const q = $('#bipQ'); if (q) q.value = bipDraft; });
-    dict.onState(({ state, reason }) => { const was = listening; listening = state === 'listening'; if (view.name === 'bip') { app.dataset.v = ''; render(); }
+    dict.onPartial(({ text }) => { if (micPlace) return placeHeard(text); bipDraft = (bipBase ? bipBase + ' ' : '') + text; const q = $('#bipQ'); if (q) q.value = bipDraft; });
+    dict.onFinal(({ text }) => { if (micPlace) return placeHeard(text, true); bipBase = bipDraft = (bipBase ? bipBase + ' ' : '') + text; const q = $('#bipQ'); if (q) q.value = bipDraft; });
+    dict.onState(({ state, reason }) => { const was = listening; listening = state === 'listening';
+      if (micPlace) { const b = $('#placeMic'); if (b) b.setAttribute('aria-pressed', listening); if (was && !listening) { micPlace = false; if ((view.placeHits || []).length) act('setPlace', '0'); } return; } if (view.name === 'bip') { app.dataset.v = ''; render(); }
       if (was && !listening && bipDraft.trim() && (reason === 'stopped' || reason === 'viewer_stopped')) { voiceAsk = true; if (!speakOn && tts) speakOn = true; const t = bipDraft; bipDraft = bipBase = ''; bipAsk(t); } });
   }
   if (tts) tts.onState(({ state }) => { const s0 = speaking; speaking = state === 'speaking' || state === 'paused'; if (s0 !== speaking && view.name === 'bip') { app.dataset.v = ''; render(); } });
@@ -1124,26 +1139,27 @@ function communityView() {
 
 /* ---------- accueil ---------- */
 function listView() {
-  let h = me && loaded.profiles && !hasProfile() ? `<div class="card" style="border-color:var(--acc)"><div class="row" style="flex-wrap:wrap"><div style="flex:1 1 220px"><h2 style="font-size:20px">Bienvenue !</h2><div class="small mute">Choisissez un pseudo pour aimer, noter, publier des parcours et suivre d'autres sportifs. Aucune adresse e-mail n'est demandée.</div></div><button class="btn p" data-act="profile">C'est parti</button></div></div>` : '';
+  let h = me && loaded.profiles && !hasProfile() ? `<div class="card row" style="border-color:var(--acc);padding:10px 12px"><span class="small"><b>Bienvenue !</b> Choisis un pseudo pour publier et suivre des sportifs, sans e-mail.</span><button class="btn p sm" data-act="profile" style="flex:none">C'est parti</button></div>` : '';
   const nR = routes.filter(sportOk).length;
-  h += `<h1 style="font-size:26px;margin:6px 0 12px;line-height:1.15">${hasProfile() ? 'Salut ' + esc(nm(me)) + ' 👋<br>' : ''}On sort où ?</h1>
+  h += `<h1 style="font-size:26px;margin:6px 0 12px;line-height:1.15">${hasProfile() ? 'Salut ' + esc(nm(me)) + ' 👋<br>' : ''}Tu veux faire quoi et où ?</h1>
   <div class="card" style="padding:14px">
-    <div class="chips hs" style="margin:0 0 12px" role="group" aria-label="Activités">${sportChips()}</div>
+    <div class="chips cz" style="margin:0 0 12px" role="group" aria-label="Activités">${sportChips()}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="btn p" data-act="goNear" style="flex:1">📍 Près de moi</button>
       <button class="btn" data-act="goOut" style="flex:1">🏙️ Une ville</button>
     </div>
   </div>
-  <button class="bipcard" data-act="bip"><span class="ic" aria-hidden="true">💨</span><span style="flex:1"><b style="display:block;font:700 22px/1.15 'Space Grotesk',Inter,sans-serif">Demandez à Bip bip</b><span style="display:block;color:#D3D7DC;margin-top:2px;font-size:14px">Trouve ou crée un parcours${dict ? ' · 🎤' : ''}</span></span><span aria-hidden="true" style="font-size:26px">→</span></button>`;
+  <button class="bipcard" data-act="bip"><span class="ic" aria-hidden="true">💨</span><span style="flex:1"><b style="display:block;font:700 22px/1.15 'Space Grotesk',Inter,sans-serif">Bip Bip</b><span style="display:block;color:#D3D7DC;margin-top:2px;font-size:14px">L'IA pour t'aider${dict ? ' · 🎤' : ''}</span></span><span aria-hidden="true" style="font-size:26px">→</span></button>`;
   if (hasProfile()) { const l = levelOf(me), nx = nextLevel(me), nb = BADGES.filter(b => !hasBadge(me, b)).sort((a, b) => b.v(me) / b.goal - a.v(me) / a.goal)[0];
     h += `<button class="myprog" data-act="openUser" data-id="${esc(me)}" style="--lc:${l.c}"><span style="font-size:36px">${l.e}</span><span style="flex:1"><b style="display:block;font:700 17px 'Space Grotesk',sans-serif">${esc(l.n)} · ${nf(pointsOf(me))} pts</b><span class="small mute">${nx ? `Encore ${nx.need} parcours pour devenir ${nx.l.e} ${esc(nx.l.n)}` : 'Niveau maximum !'}${nb ? ` · Prochain badge : ${nb.e} ${esc(nb.n)}` : ''}</span><span class="lvbar" style="display:block;margin:8px 0 0;height:8px"><i style="width:${nx ? Math.min(100, Math.round(rhythm(me) / nx.l.min * 100)) : 100}%"></i></span></span><span aria-hidden="true">→</span></button>`; }
   const R = routes.filter(sportOk), fol = me ? following(me) : [];
   const feed = R.filter(r => fol.includes(authorOf(r))).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 10);
-  h += `<div class="sec">De vos abonnements</div>`;
+  h += `<div class="sec">Sportifs suivis</div>`;
   if (feed.length) h += tileRow(feed);
   else h += `<div class="card"><p class="small mute" style="margin:0 0 10px">${fol.length ? 'Les personnes que vous suivez n\'ont pas encore publié de parcours' + (lf.sports.length ? ' pour ces activités' : '') + '.' : 'Suivez des sportifs : leurs nouveaux parcours apparaîtront ici.'}</p><button class="btn sm" data-act="exPeople">Découvrir des créateurs</button></div>`;
-  const pop = [...R].sort((a, b) => score(b) - score(a)).slice(0, 10);
-  if (pop.length) h += `<div class="sec">Populaires</div>` + tileRow(pop);
+  // ponytail: rayon fixe de 30 km autour du lieu choisi ; sans lieu, pas de « Populaires » (ça sortait des parcours à l'autre bout du pays)
+  const pop = here ? R.filter(r => (distTo(r) ?? 1e9) < 30).sort((a, b) => score(b) - score(a)).slice(0, 10) : [];
+  if (pop.length) h += `<div class="sec">Populaires autour ${/^[aeiouyàâéèêîôûh]/i.test(here.label) ? 'd\'' : 'de '}${esc(here.label)}</div>` + tileRow(pop);
   const fresh = [...R].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 10);
   if (fresh.length) h += `<div class="sec">Nouveautés</div>` + tileRow(fresh);
   const off = R.filter(offOf).sort((a, b) => (offOf(a).date || '9') .localeCompare(offOf(b).date || '9')).slice(0, 10);
@@ -1169,20 +1185,16 @@ function modBlock() {
 /* ---------- fiche parcours ---------- */
 function mapLinks(r) {
   const st = startOf(r); if (!st) return '';
-  const [la, lo] = st.map(v => +v.toFixed(5)), fr = locOf(r).country === 'France' || !locOf(r).country;
-  const L = [['Google Maps', r.waypoints && r.waypoints.length ? gmapsUrl(r.waypoints, r.loop, sportsOf(r)[0]) : `https://www.google.com/maps/search/?api=1&query=${la},${lo}`, 'Itinéraire ou point de départ'],
-    ['OpenStreetMap', `https://www.openstreetmap.org/?mlat=${la}&mlon=${lo}#map=14/${la}/${lo}`, 'Carte libre et collaborative'],
-    ...(fr ? [['IGN Géoportail', `https://www.geoportail.gouv.fr/carte?c=${lo},${la}&z=14&permalink=yes`, 'Cartes IGN, idéal pour la randonnée et le trail']] : []),
-    ['OpenTopoMap', `https://opentopomap.org/#map=14/${la}/${lo}`, 'Carte topographique avec le relief'],
-    ...(sportsOf(r).some(isBike) ? [['CyclOSM', `https://www.cyclosm.org/#map=14/${la}/${lo}/cyclosm`, 'Carte pensée pour le vélo']] : [['Waymarked Trails', `https://hiking.waymarkedtrails.org/#?map=14/${la}/${lo}`, 'Sentiers balisés de randonnée']])];
-  return `<details class="notes"><summary>Ouvrir dans une autre appli de cartes</summary><div class="apps">${L.map(([n, u, t]) => `<a class="app" href="${esc(u)}" target="_blank" rel="noopener">${ICON.pin}<div style="flex:1"><b>${n}</b><span class="small mute">${t}</span></div><span aria-hidden="true">↗</span></a>`).join('')}
-    <a class="app" href="https://gpx.studio/" target="_blank" rel="noopener">${ICON.route}<div style="flex:1"><b>gpx.studio</b><span class="small mute">Pour voir tout le tracé sur fond IGN ou OpenStreetMap : téléchargez le GPX puis ouvrez-le sur ce site</span></div><span aria-hidden="true">↗</span></a></div>
-</details>`;
+  const [la, lo] = st.map(v => +v.toFixed(5)), u = r.waypoints && r.waypoints.length ? gmapsUrl(r.waypoints, r.loop, sportsOf(r)[0]) : `https://www.google.com/maps/search/?api=1&query=${la},${lo}`;
+  // ponytail: seul Google Maps marchait vraiment ; les autres applis de cartes sont retirées
+  return `<a class="app" href="${esc(u)}" target="_blank" rel="noopener" style="margin:0 0 12px">${ICON.pin}<div style="flex:1"><b>Ouvrir dans Google Maps</b><span class="small mute">Itinéraire ou point de départ</span></div><span aria-hidden="true">↗</span></a>`;
 }
 function routeRateBlock(rt) {
   const a = routeAvg(rt), mine = me ? ratings.find(x => x.uid === me && !x.ride && x.routeId === rt.id) : null;
   let h = `<div class="sec">Avis</div><div class="card">${a.n ? avgLine(a).replace('margin-top:2px', 'margin:0 0 4px') : '<p class="small mute" style="margin:0">Pas encore de note.</p>'}`;
-  if (me && canWrite !== false) h += `<div style="border-top:1px solid var(--line);margin-top:10px;padding-top:4px">${rateRow('diff', 'Difficulté', mine && mine.diff, DIFF_L, DIFF_E)}${rateRow('beauty', 'Beauté du paysage', mine && mine.beauty, BEAU_L, BEAU_E)}</div>`;
+  const did = me && (mine || doneList(me).some(x => x.routeId === rt.id));
+  if (me && canWrite !== false && !did) h += `<p class="small mute" style="border-top:1px solid var(--line);margin:10px 0 0;padding-top:10px">Pour noter ce parcours, faites-le d'abord puis touchez « Je l'ai fait ».</p>`;
+  if (me && canWrite !== false && did) h += `<div style="border-top:1px solid var(--line);margin-top:10px;padding-top:4px">${rateRow('diff', 'Difficulté', mine && mine.diff, DIFF_L, DIFF_E)}${rateRow('beauty', 'Beauté du paysage', mine && mine.beauty, BEAU_L, BEAU_E)}</div>`;
   return h + '</div>';
 }
 function routeView(rt) {
@@ -1195,9 +1207,10 @@ function routeView(rt) {
   <p class="small mute" style="margin:6px 0 0">${esc(locLine(l))}${d != null ? ' · <b style="color:var(--ink)">' + kmAway(d) + '</b>' : ''}</p>
   ${au ? `<div class="row" style="margin:10px 0 12px;flex-wrap:wrap"><div style="display:flex;gap:8px;align-items:center"><span class="small mute">Créé par</span>${userChip(au)}</div>${followBtn(au, true)}</div>` : ''}
   ${offCard(rt)}
-  <div class="kv"><div><b>${km(rt.distance).replace(' km', '')}<small> km</small></b><span>${rt.estimated ? 'environ' : 'distance'}</span></div><div><b>${rt.elev ? nf(rt.elev) + '<small> m</small>' : '—'}</b><span>D+</span></div><div><b>${donesOf(rt.id)}</b><span>faits</span></div><div><b>${lk}</b><span>J'aime</span></div></div>
+  <div class="kv"><div><b>${km(rt.distance).replace(' km', '')}<small> km</small></b><span>${rt.estimated ? 'environ' : 'distance'}</span></div><div><b id="rElev">${elevOf(rt) ? nf(elevOf(rt)) + '<small> m</small>' : '—'}</b><span>D+</span></div><div><b>${donesOf(rt.id)}</b><span>faits</span></div><div><b>${lk}</b><span>J'aime</span></div></div>
   <button class="golive" data-act="liveGo" data-id="${esc(rt.id)}"><span aria-hidden="true">▶</span><span><b>J'y vais !</b><small>GPS en direct + coach Bip bip</small></span></button>
   <div class="acts">${rt.track ? `<button class="btn" data-act="gpxRoute" data-id="${esc(rt.id)}">⬇ GPX</button>` : ''}<button class="btn like" data-act="like" data-id="${esc(rt.id)}" aria-pressed="${iLike(rt.id)}">${iLike(rt.id) ? '♥' : '♡'} J'aime</button><button class="btn" data-act="share" data-id="r:${esc(rt.id)}">↗ Partager</button></div>
+  ${rt.estimated && rt.waypoints && rt.waypoints.length ? `<div class="sec">Feuille de route</div><div class="card" style="padding:4px 16px">${roadBook(rt.waypoints, rt.loop)}</div>` : ''}
   ${rt.estimated ? '' : profileSvg(pts)}
   ${rt.notes ? `<details class="notes"><summary>Description</summary><p style="white-space:pre-line;margin:6px 0 0">${esc(rt.notes)}</p></details>` : ''}
   <div class="card"><div class="row" style="flex-wrap:wrap"><div style="flex:1 1 200px"><b>Déjà fait sans suivi ?</b>${myDone.length ? `<div class="small mute">${myDone.length} fois, dernière le ${new Date(myDone[0].at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}</div>` : ''}</div>
@@ -1205,7 +1218,6 @@ function routeView(rt) {
     ${myDone.length ? `<button class="btn sm" data-act="defi" data-id="r:${esc(rt.id)}" style="margin:8px 8px 0 0">🎬 Défier un ami</button>` : ''}${myDone.length && !myDone[0].legacy ? `<button class="btn sm" data-act="undone" data-id="${esc(myDone[0].id)}" style="margin-top:8px">Annuler la dernière</button>` : ''}</div>
   ${routeRateBlock(rt)}
   ${mapLinks(rt)}`;
-  if (rt.estimated && rt.waypoints && rt.waypoints.length) h += `<div class="sec">Feuille de route</div><div class="card" style="padding:4px 16px">${roadBook(rt.waypoints, rt.loop)}</div>`;
   if (isMine(rt) || admin) h += `<div class="sec">${isMine(rt) ? 'Mon parcours' : 'Modération'}</div><div style="display:flex;gap:8px;flex-wrap:wrap">${isMine(rt) ? `<button class="btn" data-act="editRoute" data-id="${esc(rt.id)}">Modifier</button>` : ''}
     ${view.confirmRoute === rt.id ? `<button class="btn" data-act="delRouteYes" data-id="${esc(rt.id)}" style="color:#C0392B;border-color:#C0392B">Confirmer ${isMine(rt) ? 'la suppression' : 'le retrait'}</button><button class="btn" data-act="delRouteNo">Annuler</button>` : `<button class="btn" data-act="delRoute" data-id="${esc(rt.id)}">${isMine(rt) ? 'Supprimer' : 'Retirer ce parcours'}</button>`}</div>`;
   if (me && !isMine(rt)) h += reportedByMe(rt.id) ? `<p class="small mute" style="margin-top:20px">Vous avez signalé ce parcours. Merci.</p>`
@@ -1222,6 +1234,20 @@ async function geoPrefetch() {
   if (geoBusy) return; geoBusy = true; let n = 0;
   for (const r of routes.filter(r => r.estimated && !((r.id + (r.updatedAt || '')) in geoCache)).slice(0, 40)) { const g = await roadGeom(r); if (g) n++; await new Promise(z => setTimeout(z, 250)); }
   geoBusy = false; if (n && !['route', 'build', 'profile', 'bip', 'live'].includes(view.name)) { app.dataset.v = ''; render(); }
+}
+// D+ des parcours sans dénivelé saisi : altitudes Open-Meteo (modèle de terrain ~90 m, gratuit, sans clé), gardé dans geoCache
+const elevOf = r => r.elev || geoCache['e:' + r.id + (r.updatedAt || '')] || 0;
+async function calcElev(rt, line) {
+  const key = 'e:' + rt.id + (rt.updatedAt || ''); if (elevOf(rt) || !line || line.length < 2) return elevOf(rt);
+  // ponytail: 100 points max = 1 seul appel (Open-Meteo limite les appels par minute) ; sous-estime un peu les petites bosses sur les longs parcours
+  const step = Math.ceil(line.length / 100), P = line.filter((_, i, a) => i % step === 0 || i === a.length - 1).slice(0, 100);
+  try {
+    const z = (await (await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${P.map(p => p[0]).join(',')}&longitude=${P.map(p => p[1]).join(',')}`)).json()).elevation;
+    if (!z || z.length !== P.length || z.some(v => typeof v !== 'number')) return 0;
+    // ponytail: on ne compte une montée qu'au-delà de 5 m, pour ne pas additionner le bruit du modèle de terrain
+    let up = 0, b = z[0]; for (const v of z) { if (v < b) b = v; else if (v - b >= 5) { up += v - b; b = v; } }
+    geoCache[key] = Math.round(up) || 1; geoSave(); return geoCache[key];
+  } catch (e) { return 0; }
 }
 async function roadGeom(rt) {
   const wp = rt.waypoints || []; if (wp.length < 2 && !(rt.loop && wp.length)) return null;
@@ -1245,6 +1271,7 @@ async function drawMap() {
   if (rt.estimated) { const g = await roadGeom(rt); const n = $('#roadKm');
     if (g && el.isConnected) { poly.setLatLngs(g.line).setStyle({ dashArray: null }); m.fitBounds(poly.getBounds(), { padding: [28, 28] }); if (n) n.textContent = `Itinéraire par les routes et chemins : ${nf(g.km, 1)} km (calculé par OpenStreetMap)`; }
     else if (n) n.textContent = 'Tracé approximatif entre les étapes.'; }
+  if (!elevOf(rt)) { const e = await calcElev(rt, rt.estimated ? (await roadGeom(rt) || {}).line : pts), b = $('#rElev'); if (e && b && el.isConnected) b.innerHTML = nf(e) + '<small> m</small>'; }
 }
 
 /* ---------- profil public ---------- */
@@ -1284,7 +1311,7 @@ function qrSvg(text) {
   catch (e) { return ''; }
 }
 function shareTarget() { const [k, id] = String(view.id || '').split(/:(.*)/s); if (k === 'u' && pseudos[id]) return { kind: 'u', id, title: nm(id), url: userUrl(id), text: `Suivez ${nm(id)} sur Départ : ses parcours vélo, course, trail et rando.` };
-  const r = k === 'r' && routes.find(x => x.id === id); if (r) return { kind: 'r', id, title: r.name, url: routeUrl(r), text: `${r.name} · ${km(r.distance)}${r.elev ? ', ' + nf(r.elev) + ' m D+' : ''} sur Départ` }; return null; }
+  const r = k === 'r' && routes.find(x => x.id === id); if (r) return { kind: 'r', id, title: r.name, url: routeUrl(r), text: `${r.name} · ${km(r.distance)}${elevOf(r) ? ', ' + nf(elevOf(r)) + ' m D+' : ''} sur Départ` }; return null; }
 function shareView() {
   const t = shareTarget(); if (!t) return '<div class="card empty">Rien à partager.</div>';
   const enc = encodeURIComponent(t.text + '\n' + t.url);
@@ -1315,7 +1342,7 @@ function profileView() {
   </div>
   <p class="small mute">Votre pseudo, votre texte et vos activités sont publics. Votre âge n'est jamais affiché.</p>
   ${TRACES_URL ? `<div class="card"><b>Partage anonyme des traces GPS</b><p class="small mute" style="margin:4px 0 10px">Si vous l'activez, vos sorties suivies en direct sont envoyées sans pseudo ni identifiant, les 300 premiers et derniers mètres supprimés. Elles servent, regroupées avec celles des autres, à aider les collectivités (pistes cyclables, sentiers).</p>
-    <button class="btn sm" data-act="traceShare" aria-pressed="${traceShareOn()}">${traceShareOn() ? '✅ Partage activé : désactiver' : 'Partage désactivé : activer'}</button></div>` : ''}
+    <button class="btn sm" data-act="traceShare" aria-pressed="${traceShareOn()}">${traceShareOn() ? '✅ Partage activé : clique pour désactiver' : 'Partage désactivé : clique pour activer'}</button></div>` : ''}
   ${p.pseudo ? `<div class="card"><b>Effacer mon profil</b><p class="small mute" style="margin:4px 0 10px">Supprime votre pseudo, votre âge et votre texte. Vos parcours publiés restent, affichés « Anonyme » ; supprimez-les d'abord si vous le souhaitez.</p>
     ${view.confirmPf ? '<button class="btn sm" data-act="profileDelYes" style="color:#C0392B;border-color:#C0392B">Confirmer l\'effacement</button> <button class="btn sm" data-act="profileDelNo">Annuler</button>' : '<button class="btn sm" data-act="profileDel">Effacer mon profil</button>'}</div>` : ''}`;
 }
@@ -1354,6 +1381,7 @@ function townResults() {
 /* ---------- rendu & navigation ---------- */
 let hist = [];
 function render() {
+  try { localStorage.setItem('depart.here', JSON.stringify(here)); } catch (e) {}
   $('#homeBtn').hidden = view.name === 'list';
   $('#exBtn').hidden = view.name === 'lib';
   $('#newBtn').hidden = !me || view.name === 'route' || view.name === 'build';
@@ -1472,7 +1500,7 @@ async function act(a, id, el) {
     case 'defi': defiOpen(id); break;
     case 'done': try { await db.doc(`dones/${me}_${id}_${Date.now().toString(36)}`).set({ routeId: id, uid: me, at: Date.now() }); toast('Bravo ! +5 points, sortie ajoutée à vos statistiques'); } catch (e) { toast('Action refusée'); } break;
     case 'undone': try { await db.doc('dones/' + id).delete(); toast('Sortie retirée'); } catch (e) { toast('Action refusée'); } break;
-    case 'rateR': { const rt = routes.find(x => x.id === view.id); if (!rt) break; const [k, v] = String(id).split(':'), key = `ratings/rt_${rt.id}_${me}`, cur = ratings.find(x => x.uid === me && !x.ride && x.routeId === rt.id) || {}, val = +v;
+    case 'rateR': { const rt = routes.find(x => x.id === view.id); if (!rt || !doneList(me).some(x => x.routeId === rt.id) && !ratings.some(x => x.uid === me && !x.ride && x.routeId === rt.id)) break; const [k, v] = String(id).split(':'), key = `ratings/rt_${rt.id}_${me}`, cur = ratings.find(x => x.uid === me && !x.ride && x.routeId === rt.id) || {}, val = +v;
       const doc = { ride: '', routeId: rt.id, uid: me, diff: k === 'diff' ? (cur.diff === val ? 0 : val) : cur.diff || 0, beauty: k === 'beauty' ? (cur.beauty === val ? 0 : val) : cur.beauty || 0, at: Date.now() }; if (cur.doneAt) doc.doneAt = cur.doneAt;
       try { if (!doc.diff && !doc.beauty && !doc.doneAt) await db.doc(key).delete(); else await db.doc(key).set(doc); } catch (e) { toast('Action refusée'); } break; }
     case 'reportOpen': view.report = id; render(); break;
@@ -1497,6 +1525,8 @@ async function act(a, id, el) {
     case 'bipReset': if (bipAbort) bipAbort.abort(); if (tts) try { tts.stop(); } catch (e) {} bipDraft = bipBase = ''; bipMsgs = []; bipBusy = false; app.dataset.v = ''; render(); break;
     case 'stPeriod': stPeriod = id; render(); break;
     case 'exSport': lf.sports = !id ? [] : lf.sports.includes(id) ? lf.sports.filter(x => x !== id) : [...lf.sports, id]; app.dataset.v = ''; render(); break;
+    case 'placeMic': placeMic(); break;
+    case 'libPage': libPage.n = +id; refreshLib(); $('#libRes').scrollIntoView({ block: 'start', behavior: 'smooth' }); break;
     case 'exTab': exTab = id; mapSel = ''; lf.q = ''; app.dataset.v = ''; render(); if (id === 'map' && !deptGeo) loadDepts().then(() => { if (view.name === 'lib') refreshLib(); }); break;
     case 'exPeople': exTab = 'people'; lf.q = ''; go({ name: 'lib' }); break;
     case 'nearMe': { const fail = () => { toast('Position indisponible : indiquez une ville'); const q = $('#placeQ'); if (q) q.focus(); };

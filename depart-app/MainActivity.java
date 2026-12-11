@@ -23,6 +23,8 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle state) {
         super.onCreate(state);
+        // ponytail: ignore la taille de police d'Android (sinon tout est zoomé à 130 %+) ; remettre un plafond (ex. 115) si on veut la respecter un peu
+        getBridge().getWebView().getSettings().setTextZoom(100);
         update();
     }
 
