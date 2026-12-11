@@ -256,7 +256,7 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.style.displa
 /* ---------- dates & format ---------- */
 function dateObj(r) { const [y, m, d] = (r.date || '2000-01-01').split('-').map(Number); const [h, mi] = (r.time || '00:00').split(':').map(Number); return new Date(y, m - 1, d, h || 0, mi || 0); }
 function whenLabel(r) { const d = dateObj(r); return d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'short' }) + ' · ' + (r.time || '').replace(':', ' h '); }
-const SPORTS = [['course', 'Course à pied', 'pied'], ['trail', 'Trail', 'pied'], ['rando', 'Randonnée', 'pied'], ['marche', 'Marche', 'pied'], ['route', 'Vélo de route', 'velo'], ['gravel', 'Gravel', 'velo'], ['vtt', 'VTT', 'velo'], ['cx', 'Cyclo-cross', 'velo']];
+const SPORTS = [['course', 'Course à pied', 'pied'], ['rando', 'Randonnée', 'pied'], ['marche', 'Marche', 'pied'], ['trail', 'Trail', 'pied'], ['route', 'Vélo de route', 'velo'], ['vtt', 'VTT', 'velo'], ['gravel', 'Gravel', 'velo'], ['cx', 'Cyclo-cross', 'velo']];
 const normSport = s => s === 'velo' ? 'route' : SPORTS.some(x => x[0] === s) ? s : 'route';
 const sportInfo = s => SPORTS.find(x => x[0] === normSport(s));
 const isBike = s => sportInfo(s)[2] === 'velo';
@@ -751,7 +751,7 @@ function libResults() {
 }
 const PER_PAGE = 10; let libPage = { k: '', n: 0 };
 const SP_E = { course: '🏃', trail: '⛰️', rando: '🥾', marche: '🚶', route: '🚴', gravel: '🪨', vtt: '🚵', cx: '🌲' };
-const sportChips = () => [['', '✨ Toutes'], ...SPORTS.map(x => [x[0], SP_E[x[0]] + ' ' + x[1]])].map(([k, l]) => `<button class="chip" data-act="exSport" data-id="${k}" aria-pressed="${k ? lf.sports.includes(k) : !lf.sports.length}">${l}</button>`).join('');
+const sportChips = () => [...SPORTS.map(x => [x[0], SP_E[x[0]] + ' ' + x[1]]), ['', '✨ Toutes']].map(([k, l]) => `<button class="chip" data-act="exSport" data-id="${k}" aria-pressed="${k ? lf.sports.includes(k) : !lf.sports.length}">${l}</button>`).join('');
 function libView() {
   const tab = (k, l) => `<button type="button" data-act="exTab" data-id="${k}" aria-pressed="${exTab === k}">${l}</button>`;
   let h = `<h1 style="font-size:28px;margin:4px 0 6px">Prêt pour le départ ?</h1>
@@ -1200,8 +1200,8 @@ function listView() {
   <div class="card" style="padding:14px">
     <div class="chips cz" style="margin:0 0 12px" role="group" aria-label="Activités">${sportChips()}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <button class="btn p" data-act="goNear" style="flex:1">📍 Près de moi</button>
-      <button class="btn" data-act="goOut" style="flex:1">🏙️ Une ville</button>
+      <button class="btn p sm" data-act="goNear" style="flex:1"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Près de moi</button>
+      <button class="btn sm" data-act="goOut" style="flex:1"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/></svg>Une ville</button>
     </div>
   </div>
   <button class="bipcard" data-act="bip"><span class="ic" aria-hidden="true">💨</span><span style="flex:1"><b style="display:block;font:700 22px/1.15 'Space Grotesk',Inter,sans-serif">Bip Bip</b><span style="display:block;color:#D3D7DC;margin-top:2px;font-size:14px">L'IA pour t'aider${dict ? ' · 🎤' : ''}</span></span><span aria-hidden="true" style="font-size:26px">→</span></button>`;
