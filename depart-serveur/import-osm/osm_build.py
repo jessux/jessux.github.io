@@ -200,5 +200,6 @@ def elev_of(job):
 from concurrent.futures import ThreadPoolExecutor
 with ThreadPoolExecutor(2) as ex:  # IGN répond 429 au-delà
     for rid, e in ex.map(elev_of, todo): res[rid]['elev'] = e
-json.dump({'routes': res}, open(out, 'w', encoding='utf-8', newline=''), ensure_ascii=False, separators=(',', ':'))
+json.dump({'routes': res}, open(out + '.tmp', 'w', encoding='utf-8', newline=''), ensure_ascii=False, separators=(',', ':'))
+__import__('os').replace(out + '.tmp', out)  # jamais de fichier à moitié écrit pour la synchro
 print(len(res), 'parcours ;', 'écartés :', skip)

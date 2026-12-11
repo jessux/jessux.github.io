@@ -316,7 +316,7 @@ const decode = s => !s ? [] : s.split(';').map(t => { const a = t.split(',').map
 const xesc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function toGpx(r) {
   const pts = decode(r.track), wpts = (r.waypoints || []).map(w => `<wpt lat="${w.la}" lon="${w.lo}"><name>${xesc(w.n)}</name></wpt>`).join('\n');
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Depart" xmlns="http://www.topografix.com/GPX/1/1">\n<metadata><name>${xesc(r.title)}</name></metadata>\n${wpts}${wpts ? '\n' : ''}<trk><name>${xesc(r.title)}</name><trkseg>\n` +
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Depart" xmlns="http://www.topografix.com/GPX/1/1">\n<metadata><name>${xesc(r.title)}</name>${r.createdBy === 'osm' ? '<desc>Tracé © les contributeurs d\'OpenStreetMap, licence ODbL. D+ : altitudes IGN.</desc><copyright author="Contributeurs OpenStreetMap"><license>https://opendatacommons.org/licenses/odbl/1-0/</license></copyright><link href="https://www.openstreetmap.org/copyright"><text>© les contributeurs d\'OpenStreetMap</text></link>' : ''}</metadata>\n${wpts}${wpts ? '\n' : ''}<trk><name>${xesc(r.title)}</name><trkseg>\n` +
     pts.map(p => `<trkpt lat="${p[0]}" lon="${p[1]}">${p[2] != null ? `<ele>${p[2]}</ele>` : ''}</trkpt>`).join('\n') + `\n</trkseg></trk>\n</gpx>\n`;
 }
 function fileSlug(s) { return (s || 'parcours').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'parcours'; }
@@ -1209,6 +1209,12 @@ function routeRateBlock(rt) {
   if (me && canWrite !== false && did) h += `<div style="border-top:1px solid var(--line);margin-top:10px;padding-top:4px">${rateRow('diff', 'Difficulté', mine && mine.diff, DIFF_L, DIFF_E)}${rateRow('beauty', 'Beauté du paysage', mine && mine.beauty, BEAU_L, BEAU_E)}</div>`;
   return h + '</div>';
 }
+// sources à citer (licences ODbL, Etalab, CC BY) : tracé OSM et origine du D+
+function srcLine(rt) {
+  const osm = rt.createdBy === 'osm', om = !osm && (!rt.elev || rt.createdBy === 'depart-exemples');
+  if (!osm && !om) return '';
+  return `<p class="small mute" style="margin:6px 0 0">${osm ? `Tracé © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">les contributeurs d'OpenStreetMap</a> (ODbL) · D+ calculé avec les altitudes de l'IGN` : `D+ calculé avec les altitudes d'<a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0)`}</p>`;
+}
 function routeView(rt) {
   const pts = decode(rt.track), l = locOf(rt), d = distTo(rt), au = authorOf(rt), lk = likesOf(rt.id).length, myDone = me ? doneList(me).filter(x => x.routeId === rt.id) : [];
   let h = `<div class="map" id="rmap" data-id="${esc(rt.id)}">${thumb(rt, 1)}</div>${rt.estimated ? '<p class="small mute" id="roadKm" style="margin:6px 0 0"></p>' : ''}
@@ -1219,6 +1225,7 @@ function routeView(rt) {
   ${au ? `<div class="row" style="margin:10px 0 12px;flex-wrap:wrap"><div style="display:flex;gap:8px;align-items:center"><span class="small mute">Créé par</span>${userChip(au)}</div>${followBtn(au, true)}</div>` : ''}
   ${offCard(rt)}
   <div class="kv"><div><b>${km(rt.distance).replace(' km', '')}<small> km</small></b><span>${rt.estimated ? 'environ' : 'distance'}</span></div><div><b id="rElev">${elevOf(rt) ? nf(elevOf(rt)) + '<small> m</small>' : '—'}</b><span>D+</span></div><div><b>${donesOf(rt.id)}</b><span>faits</span></div><div><b>${lk}</b><span>J'aime</span></div></div>
+  ${srcLine(rt)}
   <button class="golive" data-act="liveGo" data-id="${esc(rt.id)}"><span aria-hidden="true">▶</span><span><b>J'y vais !</b><small>GPS en direct + coach Bip bip</small></span></button>
   <div class="acts">${rt.track ? `<button class="btn" data-act="gpxRoute" data-id="${esc(rt.id)}">⬇ GPX</button>` : ''}<button class="btn like" data-act="like" data-id="${esc(rt.id)}" aria-pressed="${iLike(rt.id)}">${iLike(rt.id) ? '♥' : '♡'} J'aime</button><button class="btn" data-act="share" data-id="r:${esc(rt.id)}">↗ Partager</button></div>
   ${rt.estimated && rt.waypoints && rt.waypoints.length ? `<div class="sec">Feuille de route</div><div class="card" style="padding:4px 16px">${roadBook(rt.waypoints, rt.loop)}</div>` : ''}
@@ -1271,7 +1278,7 @@ async function drawMap() {
   const el = $('#rmap'); if (!el || !window.L) return; const rt = routes.find(r => r.id === el.dataset.id); if (!rt) return;
   el.innerHTML = ''; el.classList.add('real');
   const m = L.map(el, { scrollWheelZoom: false });
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap' }).addTo(m);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© les contributeurs d\'OpenStreetMap</a>' }).addTo(m);
   const wp = (rt.waypoints || []).map(w => [w.la, w.lo]), pts = decode(rt.track).map(p => [p[0], p[1]]);
   const line = rt.estimated ? (rt.loop && wp.length ? [...wp, wp[0]] : wp) : pts;
   if (!line.length) { m.setView([46.6, 2.4], 5); return; }
@@ -1520,7 +1527,7 @@ async function act(a, id, el) {
     case 'report': { const [rid, reason] = String(id).split(':'); try { const nx = { ...myReports, [rid]: { reason, at: Date.now() } }; await db.doc('reports/' + me).set({ r: nx }); myReports = nx; view.report = null; render(); toast('Merci, le signalement est transmis'); } catch (e) { toast('Action refusée'); } break; }
     case 'modDismiss': try { await db.doc('config/mod').set({ dismissed: { ...(modCfg.dismissed || {}), [id]: Date.now() } }); toast('Signalements classés'); } catch (e) { toast('Action refusée'); } break;
     case 'modRemove': try { await db.doc('routes/' + id).delete(); await db.doc('config/mod').set({ dismissed: { ...(modCfg.dismissed || {}), [id]: Date.now() } }); toast('Parcours retiré'); } catch (e) { toast('Action refusée'); } break;
-    case 'gpxRoute': { const rt = routes.find(x => x.id === id); if (rt && rt.track) save(fileSlug(rt.name) + '.gpx', toGpx({ title: rt.name, track: rt.track, waypoints: rt.waypoints })); else toast('Pas de tracé GPX pour ce parcours'); break; }
+    case 'gpxRoute': { const rt = routes.find(x => x.id === id); if (rt && rt.track) save(fileSlug(rt.name) + '.gpx', toGpx({ title: rt.name, track: rt.track, waypoints: rt.waypoints, createdBy: rt.createdBy })); else toast('Pas de tracé GPX pour ce parcours'); break; }
     case 'delRoute': view.confirmRoute = id; render(); break;
     case 'delRouteNo': view.confirmRoute = null; render(); break;
     case 'delRouteYes': { const rt = routes.find(x => x.id === id); if (!rt || !(isMine(rt) || admin)) break; try { await db.doc('routes/' + id).delete(); view.confirmRoute = null; toast(isMine(rt) ? 'Parcours supprimé' : 'Parcours retiré'); back(); } catch (e) { toast('Suppression refusée'); } break; }
