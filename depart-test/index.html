@@ -234,9 +234,10 @@ const traceChoice = () => { try { return localStorage.getItem('depart-traces'); 
 const traceSet = v => { try { localStorage.setItem('depart-traces', v); } catch (e) {} };
 
 let db = null, user = null, dl = null, me = null, admin = false, canWrite = null;
-let osmRoutes = [], osmDone = new Set(), osmTotal = 0;
+// index des zones : { '43_3': { n: parcours, km, s: { rando: n, … } } } -> totaux France sans tout charger
+let osmRoutes = [], osmDone = new Set(), osmTotal = 0, osmKm = 0, osmSp = {};
 const osmIdx = fetch('osm/index.json').then(r => r.json()).catch(() => ({}));
-osmIdx.then(i => { osmTotal = Object.values(i).reduce((a, b) => a + b, 0); });
+osmIdx.then(i => { for (const v of Object.values(i)) { osmTotal += v.n || 0; osmKm += v.km || 0; for (const [k, n] of Object.entries(v.s || {})) osmSp[k] = (osmSp[k] || 0) + n; } if (loaded.routes && ['community', 'user'].includes(view.name)) render(); });
 let routes = [], likes = [], ratings = [], follows = [], dones = [], reports = [], pseudos = {}, loaded = { routes: false, profiles: false };
 let view = { name: 'list' }, draft = null, busy = false;
 let towns = null, townsLoading = null;
@@ -1171,20 +1172,19 @@ function celebrate(msg) { const c = $('#confetti'); toast(msg); if (!c || matchM
 
 /* ---------- chiffres de la communauté ---------- */
 function communityView() {
-  // ponytail: seuls les parcours des membres ; les itinéraires OSM ne sont chargés qu'autour du lieu choisi, on n'en connaît que le total
+  // tous les parcours : ceux des membres + tous les itinéraires OSM de France (totaux de osm/index.json, seuls ceux autour du lieu sont chargés)
   const RC = routes.filter(r => r.createdBy !== 'osm');
   const U = people(), C = U.filter(u => routesOf(u).length), withoutAuthor = RC.filter(r => !pseudos[authorOf(r)]).length;
-  const rows = SPORTS.map(([k, l]) => ({ k, label: l, n: RC.filter(r => sportsOf(r).includes(k)).length })).sort((a, b) => b.n - a.n);
+  const rows = SPORTS.map(([k, l]) => ({ k, label: l, n: RC.filter(r => sportsOf(r).includes(k)).length + (osmSp[k] || 0) })).sort((a, b) => b.n - a.n);
   const big = (n, l, sub) => `<div class="fact"><div class="k">${l}</div><b style="font-size:34px">${nf(n)}</b>${sub ? `<p>${sub}</p>` : ''}</div>`;
   return `<h1 style="font-size:30px;margin:4px 0 6px">La communauté en chiffres</h1>
   <p class="mute" style="margin:0 0 14px">Mis à jour en direct, au ${new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}.</p>
   <div class="facts">
     ${big(U.length, 'Utilisateurs inscrits', 'profils avec un pseudo')}
     ${big(C.length, 'Créateurs', `ont publié au moins un parcours${U.length ? ' · ' + nf(C.length / U.length * 100) + ' % des inscrits' : ''}`)}
-    ${big(RC.length, 'Parcours publiés', `par les membres · ${nf(RC.reduce((s, r) => s + (r.distance || 0), 0))} km au total${withoutAuthor ? ` · dont ${withoutAuthor} d'un profil effacé` : ''}`)}
-    ${osmTotal ? big(osmTotal, 'Itinéraires balisés', 'importés d\'OpenStreetMap, partout en France') : ''}
+    ${big(RC.length + osmTotal, 'Parcours publiés', `${nf(RC.reduce((s, r) => s + (r.distance || 0), 0) + osmKm)} km au total · ${nf(RC.length)} par les membres, ${nf(osmTotal)} itinéraires OpenStreetMap${withoutAuthor ? ` · dont ${withoutAuthor} d'un profil effacé` : ''}`)}
   </div>
-  <div class="sec">Parcours des membres par activité</div>
+  <div class="sec">Parcours par activité</div>
   <div class="card">${bars(rows, r => r.n, r => r.n ? nf(r.n) + ' parcours' : '—')}
     <p class="small mute" style="margin:10px 0 0">Un parcours compte dans chacune de ses activités : le total des lignes peut dépasser le nombre de parcours.</p></div>
   <div class="sec">Classement du mois</div>${leaderboard()}
@@ -1637,7 +1637,7 @@ async function osmLoad(cells) {
     for (const a of [-.3, .3]) for (const o of [-.4, .4]) cells.add(Math.floor(here.la + a) + '_' + Math.floor(here.lo + o)); }
   for (const c of cells) {
     if (osmDone.has(c)) continue; osmDone.add(c);
-    if (!(await osmIdx)[c]) continue;  // case vide ou hors France
+    if (!((await osmIdx)[c] || {}).n) continue;  // case vide ou hors France
     try { const res = await fetch('osm/' + c + '.json'); if (!res.ok) continue;
       const add = Object.entries((await res.json()).routes).map(([id, r]) => ({ id, ...r }));
       osmRoutes = osmRoutes.concat(add); routes = routes.concat(add); app.dataset.v = ''; render(); tryDeep(); } catch (e) { osmDone.delete(c); }
