@@ -207,13 +207,20 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
 .rate5 button[aria-pressed=true]{background:var(--acc-soft);border-color:var(--acc);border-width:2px;transform:scale(1.06)}
 .rate5 button[aria-pressed=true] .e{filter:none;opacity:1}.rate5 button[aria-pressed=true] .l{color:var(--acc-ink)}
 .bipfab.off{opacity:0;pointer-events:none;transform:translateY(20px);transition:opacity .2s,transform .2s}.bipfab{transition:opacity .2s,transform .2s}
-.msg{max-width:88%;padding:10px 14px;border-radius:16px;margin:8px 0;white-space:pre-line;font-size:15px}
-.msg.u{margin-left:auto;background:var(--acc);color:#fff;border-bottom-right-radius:4px}
-.msg.b{background:var(--card);border:1px solid var(--line);border-bottom-left-radius:4px}
-.bipin{position:sticky;bottom:0;background:var(--bg);padding:10px 0 14px;display:flex;gap:8px}
+.msg{max-width:85%;width:fit-content;padding:9px 14px;border-radius:18px;margin:6px 0;white-space:pre-line;font-size:15px;line-height:1.45;overflow-wrap:anywhere}
+.msg.u{margin:14px 0 6px auto;background:var(--acc);color:#fff;border-bottom-right-radius:6px}
+.msg.b{background:var(--card);border:1px solid var(--line);border-bottom-left-radius:6px}
+.typing span{display:inline-block;width:7px;height:7px;margin:4px 2px;border-radius:50%;background:var(--mute);animation:blink 1.2s infinite}.typing span:nth-child(2){animation-delay:.2s}.typing span:nth-child(3){animation-delay:.4s}
+@keyframes blink{0%,80%,100%{opacity:.25}40%{opacity:1}}
+/* fiches proposées par Bip bip : carrousel à faire glisser, une fiche et un bout de la suivante */
+.bipcards{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:4px -16px 12px;padding:0 16px 4px;scrollbar-width:none}.bipcards::-webkit-scrollbar{display:none}
+[data-act=bipVoice]{font-size:18px;min-width:44px;padding:0 10px}[data-act=bipVoice][aria-pressed=true]{background:var(--acc-soft);border-color:var(--acc)}
+.bipcards>.card{flex:0 0 86%;max-width:420px;margin:0;scroll-snap-align:start}.bipcards>.card:only-child{flex-basis:100%}
+.bipin{position:sticky;bottom:0;background:var(--bg);padding:8px 0 10px;display:flex;gap:8px;align-items:flex-end;box-shadow:0 -10px 12px -4px var(--bg)}
+.bipin .btn{min-height:46px;width:46px;min-width:46px;padding:0;border-radius:23px;font-size:20px;flex:none;display:flex;align-items:center;justify-content:center}
 .mic{min-width:48px;padding:0 12px}.mic[aria-pressed=true]{background:#C0392B;border-color:#C0392B;color:#fff;animation:pulse 1.2s infinite}
 @keyframes pulse{50%{box-shadow:0 0 0 8px rgba(192,57,43,.18)}}
-.bipin textarea{flex:1;min-height:48px;max-height:140px;border:1px solid var(--line);border-radius:14px;padding:12px;font-size:16px;background:var(--card);resize:none}
+.bipin textarea{flex:1;min-width:0;height:46px;min-height:46px;max-height:140px;border:1px solid var(--line);border-radius:23px;padding:11px 16px;font-size:16px;line-height:1.4;background:var(--card);resize:none}
 .qr{max-width:260px;margin:0 auto;border-radius:12px;overflow:hidden;border:1px solid var(--line)}.qr svg{display:block;width:100%;height:auto}
 </style>
 
@@ -850,18 +857,17 @@ Règles :
 - Termine TOUJOURS ta réponse par une ligne seule au format exact : PARCOURS: id1,id2,… (les id des parcours proposés, dans l'ordre), ou PARCOURS: (vide) si aucun.
 - Texte simple, sans Markdown (pas d'astérisques, de titres ni de gras) : il s'affiche tel quel.
 - Pas de conseil médical. Rappelle la prudence (météo, eau, téléphone chargé) seulement si c'est utile.`;
-function bipCards(ids) { const L = ids.map(i => routes.find(r => r.id === i)).filter(Boolean); return L.length ? `<div style="margin:4px 0 10px">${L.map(r => routeCard(r)).join('')}</div>` : ''; }
+function bipCards(ids) { const L = ids.map(i => routes.find(r => r.id === i)).filter(Boolean); return L.length ? `<div class="bipcards">${L.map(r => routeCard(r)).join('')}</div>` : ''; }
 function splitIds(t) { const m = String(t || '').match(/\n?\s*PARCOURS\s*:\s*([^\n]*)\s*$/i); return m ? { text: t.slice(0, m.index).trim(), ids: m[1].split(/[,\s]+/).map(x => x.trim()).filter(Boolean) } : { text: String(t || '').replace(/\n?\s*PARCOURS\s*:?\s*$/i, '').trim(), ids: [] }; }
 function bipView() {
   const msgs = bipMsgs.map(m => m.role === 'user' ? `<div class="msg u">${esc(m.content)}</div>` : `<div class="msg b">${esc(splitIds(m.content).text || '…')}</div>${bipCards(splitIds(m.content).ids)}`).join('');
-  return `<div class="row" style="margin:4px 0 6px"><h1 style="font-size:30px">💨 Bip bip</h1>${bipMsgs.length ? '<button class="btn sm" data-act="bipReset">Nouvelle conversation</button>' : ''}</div>
-  <p class="mute" style="margin:0 0 12px">Demandez en quelques mots : Bip bip cherche dans les parcours de la communauté, ou en crée un pour vous (« crée une boucle vélo de 40 km depuis Vailhauquès »).</p>
+  return `<div class="row" style="margin:4px 0 6px"><h1 style="font-size:${bipMsgs.length ? 22 : 30}px">💨 Bip bip</h1><div style="display:flex;gap:6px">${tts ? `<button class="btn sm" data-act="bipVoice" aria-pressed="${speakOn}" aria-label="${speakOn ? 'Bip bip répond à voix haute : couper' : 'Bip bip répond à voix haute : activer'}" title="Réponse à voix haute">${speakOn ? '🔊' : '🔇'}</button>` : ''}${bipMsgs.length ? '<button class="btn sm" data-act="bipReset" aria-label="Nouvelle conversation">↺ Nouveau</button>' : ''}</div></div>
+  ${bipMsgs.length ? '' : '<p class="mute" style="margin:0 0 12px">Demandez en quelques mots : Bip bip cherche dans les parcours de la communauté, ou en crée un pour vous (« crée une boucle vélo de 40 km depuis Vailhauquès »).</p>'}
   ${sample === null ? '<div class="card empty"><p class="mute">Bip bip n\'est pas disponible ici.</p></div>' : ''}
   <div id="bipLog">${msgs || `<div class="msg b">Bip bip ! Dites-moi ce que vous voulez faire : activité, durée ou distance, et où. Par exemple :</div><div class="chips">${BIP_SUGG.map((t, i) => `<button class="chip" data-act="bipSugg" data-id="${i}" style="text-align:left;height:auto;padding:8px 14px">${esc(t)}</button>`).join('')}</div>`}
-  ${bipBusy ? '<div class="msg b mute" id="bipLive">Bip bip cherche…</div>' : ''}</div>
+  ${bipBusy ? '<div class="msg b typing" id="bipLive" aria-label="Bip bip cherche…"><span></span><span></span><span></span></div>' : ''}</div>
   ${listening ? '<p class="small" style="margin:6px 0 0;color:#C0392B;font-weight:600">● Je vous écoute… touchez à nouveau le micro quand vous avez fini.</p>' : ''}
-  <div class="bipin">${dict ? `<button class="btn mic" data-act="bipMic" aria-pressed="${listening}" aria-label="${listening ? 'Arrêter et envoyer' : 'Parler à Bip bip'}" ${bipBusy || sample === null ? 'disabled' : ''}>🎤</button>` : ''}<textarea id="bipQ" rows="1" maxlength="600" placeholder="${dict ? 'Touchez 🎤 pour parler, ou écrivez' : 'Ex. : une marche d\'1 h autour de moi'}" ${bipBusy || sample === null ? 'disabled' : ''}>${esc(bipDraft)}</textarea><button class="btn p" data-act="bipSend" ${bipBusy || sample === null ? 'disabled' : ''} aria-label="Envoyer">Envoyer</button></div>
-  ${tts ? `<div class="row" style="margin:0 0 8px;flex-wrap:wrap"><label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="bipSpeak" style="width:20px;height:20px;accent-color:var(--acc)"${speakOn ? ' checked' : ''}>🔊 Bip bip répond à voix haute</label>${speaking ? '<button class="btn sm" data-act="bipHush">Stop</button>' : ''}</div>` : ''}
+  <div class="bipin">${dict ? `<button class="btn mic" data-act="bipMic" aria-pressed="${listening}" aria-label="${listening ? 'Arrêter et envoyer' : 'Parler à Bip bip'}" ${bipBusy || sample === null ? 'disabled' : ''}>🎤</button>` : ''}<textarea id="bipQ" rows="1" maxlength="600" placeholder="${dict ? 'Écrivez, ou touchez 🎤' : 'Votre demande…'}" ${bipBusy || sample === null ? 'disabled' : ''}>${esc(bipDraft)}</textarea><button class="btn p" data-act="bipSend" ${bipBusy || sample === null ? 'disabled' : ''} aria-label="Envoyer"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 20.5v-6.2L11 12 3 9.7V3.5L22 12z"/></svg></button></div>
   <p class="small mute" style="margin:0">${window.BIP_URL ? 'Bip bip utilise une IA gratuite (via OpenRouter) : ce que vous lui écrivez et les communes citées partent chez le fournisseur du modèle, votre position GPS reste dans le téléphone. N\'y mettez rien de personnel.' : 'Bip bip comprend des demandes simples, sans IA.'} Vérifiez le tracé, la météo et les conditions avant de partir. Durées estimées à partir d'allures types.</p>`;
 }
 function bipMic() {
@@ -908,7 +914,7 @@ async function bipAsk(q) {
     bipMsgs.push({ role: 'assistant', content: (e && e.code === 'rate_limited' ? 'Bip bip est essoufflé : trop de demandes d\'un coup. Réessayez dans un moment.' : e && e.code === 'not_granted' ? 'Bip bip n\'a pas l\'autorisation de répondre ici.' : 'Oups, Bip bip a trébuché. Réessayez.') + '\nPARCOURS:' });
     if (e && e.code === 'not_granted') sample = null;
   }
-  bipBusy = false; bipAbort = null; app.dataset.v = ''; if (view.name === 'bip') { render(); const q2 = $('#bipQ'); if (q2) q2.focus(); }
+  bipBusy = false; bipAbort = null; app.dataset.v = ''; if (view.name === 'bip') { render(); const u = [...document.querySelectorAll('#bipLog .msg.u')].pop(); if (u) u.scrollIntoView({ block: 'start', behavior: 'smooth' }); if (!matchMedia('(pointer:coarse)').matches) { const q2 = $('#bipQ'); if (q2) q2.focus({ preventScroll: true }); } }
 }
 
 
@@ -1597,6 +1603,7 @@ async function act(a, id, el) {
     case 'bipSugg': bipAsk(BIP_SUGG[+id]); break;
     case 'bipSend': { const q = $('#bipQ'); if (listening) { dict.stop().catch(() => {}); break; } voiceAsk = false; if (q) bipAsk(q.value); break; }
     case 'bipHush': try { tts.stop(); } catch (e) {} break;
+    case 'bipVoice': speakOn = !speakOn; if (!speakOn && tts) try { tts.stop(); } catch (e) {} app.dataset.v = ''; render(); break;
     case 'bipReset': if (bipAbort) bipAbort.abort(); if (tts) try { tts.stop(); } catch (e) {} bipDraft = bipBase = ''; bipMsgs = []; bipBusy = false; app.dataset.v = ''; render(); break;
     case 'stPeriod': stPeriod = id; render(); break;
     case 'exSport': lf.sports = !id ? [] : lf.sports.includes(id) ? lf.sports.filter(x => x !== id) : [...lf.sports, id]; app.dataset.v = ''; render(); break;
@@ -1621,12 +1628,11 @@ async function act(a, id, el) {
 }
 app.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b || b.disabled || !app.contains(b)) return; e.preventDefault(); if (b.dataset.act === 'bipMic') { bipMic(); return; } act(b.dataset.act, b.dataset.id, b); });
 app.addEventListener('submit', e => { if (e.target.id === 'routeForm') submitRoute(e); });
-app.addEventListener('input', e => { if (e.target.id === 'bipQ') { bipDraft = e.target.value; return; } if (e.target.id === 'townQ') townResults(); else if (e.target.id === 'libQ') { lf.q = e.target.value; refreshLib(); } else if (e.target.id === 'placeQ') placeResults(); });
+app.addEventListener('input', e => { if (e.target.id === 'bipQ') { bipDraft = e.target.value; e.target.style.height = 'auto'; e.target.style.height = e.target.scrollHeight + 2 + 'px'; return; } if (e.target.id === 'townQ') townResults(); else if (e.target.id === 'libQ') { lf.q = e.target.value; refreshLib(); } else if (e.target.id === 'placeQ') placeResults(); });
 app.addEventListener('keydown', e => { if (e.target.id === 'bipQ' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); bipAsk(e.target.value); return; } if (e.target.id === 'townQ' && e.key === 'Enter') { e.preventDefault(); if (view.hits && view.hits.length) act('addTown', '0'); } });
 app.addEventListener('change', e => {
   if (e.target.id === 'gpxIn') readGpx(e.target.files[0]);
   else if (e.target.dataset && e.target.dataset.lf) { lf[e.target.dataset.lf] = e.target.value; if (e.target.dataset.lf === 'radius') { app.dataset.v = ''; render(); } else refreshLib(); }
-  else if (e.target.id === 'bipSpeak') { speakOn = e.target.checked; if (!speakOn && tts) try { tts.stop(); } catch (x) {} }
   else if (e.target.id === 'offOn' && draft) { saveDraft(); draft.offOn = e.target.checked; view.redraw = true; render(); }
   else if (e.target.id === 'wpLoop' && draft) { draft.loop = e.target.checked; app.dataset.v = ''; render(); }
 });
