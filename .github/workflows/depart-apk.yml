@@ -27,7 +27,7 @@ jobs:
         run: |
           mkdir app && cd app
           npm init -y > /dev/null
-          npm i @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/filesystem@7 @capacitor/share@7 @capacitor-community/text-to-speech @capacitor-community/speech-recognition@7 @capacitor-community/background-geolocation@1.3.2 --legacy-peer-deps
+          npm i @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/filesystem@7 @capacitor/share@7 @capacitor-community/text-to-speech @capacitor-community/speech-recognition@7 @capacitor-community/background-geolocation@1.3.2 @capacitor/local-notifications@7 --legacy-peer-deps
           mkdir www && cp ../depart-test/* www/
           npx cap init "Départ" fr.depart.app --web-dir www
           cat > www/offline.html <<'HTML'

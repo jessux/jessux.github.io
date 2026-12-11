@@ -166,11 +166,13 @@
   if (window.__bgGps) {
     const BG = P.BackgroundGeolocation, ids = {}; let n = 0;
     const toPos = l => ({ coords: { latitude: l.latitude, longitude: l.longitude, accuracy: l.accuracy, altitude: l.altitude, speed: l.speed, heading: l.bearing }, timestamp: l.time || Date.now() });
+    // Android 13+ : sans cette autorisation, la notification de suivi reste invisible (le suivi marche quand même)
+    const notif = () => P.LocalNotifications ? P.LocalNotifications.requestPermissions().catch(() => {}) : Promise.resolve();
     navigator.geolocation.watchPosition = (ok, err) => { const k = ++n;
-      ids[k] = BG.addWatcher({ backgroundTitle: 'Départ suit votre sortie', backgroundMessage: 'Touchez pour revenir à l\'appli. Terminez la sortie pour couper le GPS.', requestPermissions: true, stale: false, distanceFilter: 0 },
-        (l, e) => { if (e) return err && err({ code: e.code === 'NOT_AUTHORIZED' ? 1 : 2, message: e.message || '' }); if (l) ok(toPos(l)); });
+      ids[k] = notif().then(() => BG.addWatcher({ backgroundTitle: 'Départ suit votre sortie', backgroundMessage: 'Touchez pour revenir à l\'appli. Terminez la sortie pour couper le GPS.', requestPermissions: true, stale: false, distanceFilter: 0 },
+        (l, e) => { if (e) return err && err({ code: e.code === 'NOT_AUTHORIZED' ? 1 : 2, message: e.message || '' }); if (l) ok(toPos(l)); }));
       return k; };
-    navigator.geolocation.clearWatch = k => { const w = ids[k]; delete ids[k]; if (w) w.then(id => BG.removeWatcher({ id })).catch(() => {}); };
+    navigator.geolocation.clearWatch = k => { const w = ids[k]; delete ids[k]; if (w) w.then(id => BG.removeWatcher({ id })).catch(() => {}); };  // w = promesse (notif().then) de l'id
   }
   window.__shareFile = async (file, text) => {
     if (!P || !P.Filesystem || !P.Share) return false;
