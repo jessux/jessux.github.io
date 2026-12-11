@@ -541,8 +541,7 @@ function statsView() {
   const P = periods(); if (!P.some(p => p[0] === stPeriod)) stPeriod = P[0][0];
   const plabel = P.find(p => p[0] === stPeriod)[1], S = computeStats(stPeriod);
   const chip = (k, l, on) => `<button class="chip" data-act="stPeriod" data-id="${k}" aria-pressed="${on}">${esc(l)}</button>`;
-  let h = `<button class="btn sm back" data-act="back">← Retour</button>
-  <h1 style="font-size:32px;margin:4px 0 12px">Mes statistiques</h1>
+  let h = `<h1 style="font-size:32px;margin:4px 0 12px">Mes statistiques</h1>
   <div class="chips" style="margin-top:0">${P.map(p => chip(p[0], p[1], p[0] === stPeriod)).join('')}</div>`;
   if (!S.n) return h + `<div class="card empty"><h2 style="font-size:20px">Aucune sortie sur cette période</h2><p class="mute">Sur la fiche d'un parcours, touchez « J'ai fait ce parcours » après votre sortie : elle s'ajoute ici.</p><button class="btn p" data-act="goOut">Trouver un parcours</button></div>`;
   const fact = (k, b, p) => `<div class="fact"><div class="k">${k}</div><b>${b}</b>${p ? `<p>${p}</p>` : ''}</div>`;
@@ -595,8 +594,7 @@ function gpxBlock(d) {
 }
 function routeFormView() {
   const d = draft, isEdit = !!d.id;
-  return `<button class="btn sm back" data-act="formCancel">← Annuler</button>
-  <h1 style="font-size:28px;margin:4px 0 6px">${isEdit ? 'Modifier le parcours' : 'Créer un parcours'}</h1>
+  return `<h1 style="font-size:28px;margin:4px 0 6px">${isEdit ? 'Modifier le parcours' : 'Créer un parcours'}</h1>
   <p class="mute" style="margin:0 0 16px">${isEdit ? 'Vos modifications sont visibles tout de suite.' : 'Votre parcours est publié tout de suite, sous votre pseudo. Vos abonnés le verront sur leur accueil.'}</p>
   <form id="routeForm" novalidate>
     ${gpxBlock(d)}
@@ -611,7 +609,7 @@ function routeFormView() {
     <div class="two"><label class="f">Département (n°)<input name="dept" maxlength="3" value="${esc(d.dept)}" placeholder="Ex. : 59"></label><label class="f">Région<input name="region" list="regionList" value="${esc(d.region)}"></label></div>
     <datalist id="regionList">${Object.values(REGION).map(r => `<option value="${esc(r)}">`).join('')}</datalist>
     <div id="formErr" class="err" hidden></div>
-    <button class="btn p wide" type="submit" style="min-height:52px"${busy ? ' disabled' : ''}>${isEdit ? 'Enregistrer' : 'Publier le parcours'}</button>
+    <div style="display:flex;gap:8px"><button class="btn" type="button" data-act="formCancel" style="min-height:52px">Annuler</button><button class="btn p" type="submit" style="min-height:52px;flex:1"${busy ? ' disabled' : ''}>${isEdit ? 'Enregistrer' : 'Publier le parcours'}</button></div>
   </form>`;
 }
 
@@ -838,8 +836,7 @@ function bipCards(ids) { const L = ids.map(i => routes.find(r => r.id === i)).fi
 function splitIds(t) { const m = String(t || '').match(/\n?\s*PARCOURS\s*:\s*([^\n]*)\s*$/i); return m ? { text: t.slice(0, m.index).trim(), ids: m[1].split(/[,\s]+/).map(x => x.trim()).filter(Boolean) } : { text: String(t || '').replace(/\n?\s*PARCOURS\s*:?\s*$/i, '').trim(), ids: [] }; }
 function bipView() {
   const msgs = bipMsgs.map(m => m.role === 'user' ? `<div class="msg u">${esc(m.content)}</div>` : `<div class="msg b">${esc(splitIds(m.content).text || '…')}</div>${bipCards(splitIds(m.content).ids)}`).join('');
-  return `<button class="btn sm back" data-act="back">← Retour</button>
-  <div class="row" style="margin:4px 0 6px"><h1 style="font-size:30px">💨 Bip bip</h1>${bipMsgs.length ? '<button class="btn sm" data-act="bipReset">Nouvelle conversation</button>' : ''}</div>
+  return `<div class="row" style="margin:4px 0 6px"><h1 style="font-size:30px">💨 Bip bip</h1>${bipMsgs.length ? '<button class="btn sm" data-act="bipReset">Nouvelle conversation</button>' : ''}</div>
   <p class="mute" style="margin:0 0 12px">Demandez en quelques mots : Bip bip cherche dans les parcours de la communauté, ou en crée un pour vous (« crée une boucle vélo de 40 km depuis Vailhauquès »).</p>
   ${sample === null ? '<div class="card empty"><p class="mute">Bip bip n\'est pas disponible ici.</p></div>' : ''}
   <div id="bipLog">${msgs || `<div class="msg b">Bip bip ! Dites-moi ce que vous voulez faire : activité, durée ou distance, et où. Par exemple :</div><div class="chips">${BIP_SUGG.map((t, i) => `<button class="chip" data-act="bipSugg" data-id="${i}" style="text-align:left;height:auto;padding:8px 14px">${esc(t)}</button>`).join('')}</div>`}
@@ -1123,8 +1120,7 @@ function communityView() {
   const U = people(), C = U.filter(u => routesOf(u).length), withoutAuthor = routes.filter(r => !pseudos[authorOf(r)]).length;
   const rows = SPORTS.map(([k, l]) => ({ k, label: l, n: routes.filter(r => sportsOf(r).includes(k)).length })).sort((a, b) => b.n - a.n);
   const big = (n, l, sub) => `<div class="fact"><div class="k">${l}</div><b style="font-size:34px">${nf(n)}</b>${sub ? `<p>${sub}</p>` : ''}</div>`;
-  return `<button class="btn sm back" data-act="back">← Retour</button>
-  <h1 style="font-size:30px;margin:4px 0 6px">La communauté en chiffres</h1>
+  return `<h1 style="font-size:30px;margin:4px 0 6px">La communauté en chiffres</h1>
   <p class="mute" style="margin:0 0 14px">Mis à jour en direct, au ${new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}.</p>
   <div class="facts">
     ${big(U.length, 'Utilisateurs inscrits', 'profils avec un pseudo')}
@@ -1201,8 +1197,7 @@ function routeRateBlock(rt) {
 }
 function routeView(rt) {
   const pts = decode(rt.track), l = locOf(rt), d = distTo(rt), au = authorOf(rt), lk = likesOf(rt.id).length, myDone = me ? doneList(me).filter(x => x.routeId === rt.id) : [];
-  let h = `<button class="btn sm back" data-act="back">← Retour</button>
-  <div class="map" id="rmap" data-id="${esc(rt.id)}">${thumb(rt, 1)}</div>${rt.estimated ? '<p class="small mute" id="roadKm" style="margin:6px 0 0"></p>' : ''}
+  let h = `<div class="map" id="rmap" data-id="${esc(rt.id)}">${thumb(rt, 1)}</div>${rt.estimated ? '<p class="small mute" id="roadKm" style="margin:6px 0 0"></p>' : ''}
   <div style="margin:14px 0 4px">${sportTags(rt)}</div>
   <h1 style="font-size:22px;margin:6px 0 4px">${esc(rt.name)}</h1>
   ${avgLine(routeAvg(rt))}
@@ -1280,8 +1275,7 @@ async function drawMap() {
 function userView(u) {
   const p = pseudos[u] || {}, mine = u === me, R = routesOf(u), F = followers(u), G = following(u), lk = R.reduce((s, r) => s + likesOf(r.id).length, 0);
   const totKm = R.reduce((s, r) => s + (r.distance || 0), 0);
-  let h = `<button class="btn sm back" data-act="back">← Retour</button>
-  <div class="card" style="text-align:center;padding:22px">
+  let h = `<div class="card" style="text-align:center;padding:22px">
     <div class="av" style="background:none;padding:0;justify-content:center">${avatar(u, 72)}</div>
     <h1 style="font-size:28px;margin:10px 0 4px">${esc(nm(u))}</h1>
     <div>${lvlTag(u)}</div>
@@ -1317,8 +1311,7 @@ function shareTarget() { const [k, id] = String(view.id || '').split(/:(.*)/s); 
 function shareView() {
   const t = shareTarget(); if (!t) return '<div class="card empty">Rien à partager.</div>';
   const enc = encodeURIComponent(t.text + '\n' + t.url);
-  return `<button class="btn sm back" data-act="back">← Retour</button>
-  <h1 style="font-size:28px;margin:4px 0 6px">Partager ${t.kind === 'u' ? (t.id === me ? 'mon profil' : 'le profil de ' + esc(t.title)) : 'ce parcours'}</h1>
+  return `<h1 style="font-size:28px;margin:4px 0 6px">Partager ${t.kind === 'u' ? (t.id === me ? 'mon profil' : 'le profil de ' + esc(t.title)) : 'ce parcours'}</h1>
   <p class="mute" style="margin:0 0 14px">${t.kind === 'u' ? 'Montrez ce QR code ou envoyez le lien : on arrive sur le profil et on peut s\'abonner en un geste.' : 'Montrez ce QR code ou envoyez le lien : on arrive sur la fiche du parcours.'}</p>
   <div class="card" style="text-align:center"><div class="qr">${qrSvg(t.url)}</div>
     <b style="display:block;margin-top:10px;font-size:18px">${esc(t.title)}</b>${t.kind === 'u' ? `<span class="small mute">Code profil : <b style="letter-spacing:1px">${codeOf(t.id)}</b></span>` : ''}</div>
@@ -1397,7 +1390,7 @@ function render() {
   if (isForm) { if (app.dataset.v !== view.name + (view.id || '') || view.redraw) { if (!view.redraw) saveDraft(); app.innerHTML = routeFormView(); view.redraw = false; } }
   else if (view.name === 'build') { app.innerHTML = buildView(); townResults(); }
   else if (view.name === 'rv') { const rt = routes.find(x => x.id === view.id); app.innerHTML = rt ? routeView(rt) : loaded.routes ? '<div class="card empty">Ce parcours n\'existe plus.</div>' : '<div class="card empty mute">Chargement…</div>'; }
-  else if (view.name === 'user') { app.innerHTML = pseudos[view.id] ? userView(view.id) : '<button class="btn sm back" data-act="back">← Retour</button><div class="card empty">' + (loaded.profiles ? 'Ce profil n\'existe plus.' : 'Chargement…') + '</div>'; }
+  else if (view.name === 'user') { app.innerHTML = pseudos[view.id] ? userView(view.id) : '<div class="card empty">' + (loaded.profiles ? 'Ce profil n\'existe plus.' : 'Chargement…') + '</div>'; }
   else if (view.name === 'profile') { if (app.dataset.v !== 'profile' || view.redraw) { app.innerHTML = profileView(); view.redraw = false; } }
   else if (view.name === 'bip') { if (!(app.dataset.v === 'bip' && (listening || (document.activeElement && document.activeElement.id === 'bipQ')))) app.innerHTML = bipView(); }
   else { app.innerHTML = view.name === 'community' ? communityView() : view.name === 'lib' ? libView() : view.name === 'stats' ? statsView() : view.name === 'share' ? shareView() : view.name === 'live' ? liveView() : listView(); if (view.name === 'lib' && exTab === 'map') bindMap(); }
@@ -1408,7 +1401,7 @@ function render() {
   if (render.io) { render.io.disconnect(); render.io = null; } fab.classList.remove('off');
   if (card && 'IntersectionObserver' in window) { render.io = new IntersectionObserver(es => fab.classList.toggle('off', es[0].isIntersecting)); render.io.observe(card); }
 }
-function go(v, push = true) { if (push && (view.name !== v.name || view.id !== v.id)) hist.push({ name: view.name, id: view.id }); if (hist.length > 30) hist.shift(); view = v; app.dataset.v = ''; render(); window.scrollTo(0, 0); }
+function go(v, push = true) { if (push && (view.name !== v.name || view.id !== v.id)) { hist.push({ name: view.name, id: view.id }); history.pushState(null, ''); } if (hist.length > 30) hist.shift(); view = v; app.dataset.v = ''; render(); window.scrollTo(0, 0); }
 function back() { let p = hist.pop(); while (p && (p.name === 'route' || p.name === 'build' || p.name === 'profile')) p = hist.pop(); view = p ? { ...p } : { name: 'list' }; app.dataset.v = ''; render(); window.scrollTo(0, 0); }
 
 /* ---------- formulaire ---------- */
@@ -1557,6 +1550,8 @@ app.addEventListener('change', e => {
   else if (e.target.id === 'offOn' && draft) { saveDraft(); draft.offOn = e.target.checked; view.redraw = true; render(); }
   else if (e.target.id === 'wpLoop' && draft) { draft.loop = e.target.checked; app.dataset.v = ''; render(); }
 });
+// ponytail: bouton retour du téléphone / navigateur = back() ; les « Annuler » internes ne dépilent pas l'historique du navigateur (au pire un retour de plus tombe sur l'accueil)
+addEventListener('popstate', () => act('back'));
 $('#homeBtn').addEventListener('click', () => act('home'));
 $('#exBtn').addEventListener('click', () => act('lib'));
 $('#newBtn').addEventListener('click', () => act('newRoute'));
