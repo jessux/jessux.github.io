@@ -212,7 +212,8 @@ const pad = n => String(n).padStart(2, '0');
 const todayIso = () => { const t = new Date(); return `${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`; };
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const TRACES_URL = ''; // ex. 'https://traces.exemple.fr/traces' (serveur : depart-serveur/). Vide = aucun envoi.
-const traceShareOn = () => { try { return localStorage.getItem('depart-traces-off') !== '1'; } catch (e) { return false; } };
+const traceChoice = () => { try { return localStorage.getItem('depart-traces'); } catch (e) { return 'off'; } }, traceShareOn = () => traceChoice() === 'on';
+const traceSet = v => { try { localStorage.setItem('depart-traces', v); } catch (e) {} };
 
 let db = null, user = null, dl = null, me = null, admin = false, canWrite = null;
 let routes = [], likes = [], ratings = [], follows = [], dones = [], reports = [], pseudos = {}, loaded = { routes: false, profiles: false };
@@ -954,7 +955,9 @@ function liveView() {
   <div id="lvLog">${liveLog()}</div>
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0"><button class="btn" data-act="livePause" style="min-height:56px">${live.paused ? '▶ Reprendre' : '⏸ Pause'}</button><button class="btn" data-act="liveMusic" style="min-height:56px">🎵 Musique</button></div>
   <button class="btn p wide" data-act="liveStop" style="min-height:60px;font-size:18px">🏁 Terminer</button>
-  <p class="small mute">Gardez Départ ouvert à l'écran : un site web ne peut pas suivre le GPS quand le téléphone est verrouillé ou l'appli en arrière-plan. Montres et capteurs : pas encore connectés.${TRACES_URL && traceShareOn() ? ' Ta trace est partagée anonymement (sans pseudo, début et fin masqués) pour aider les collectivités à améliorer les itinéraires ; désactivable dans ton profil.' : ''}</p>`;
+  <p class="small mute">Gardez Départ ouvert à l'écran : un site web ne peut pas suivre le GPS quand le téléphone est verrouillé ou l'appli en arrière-plan. Montres et capteurs : pas encore connectés.${TRACES_URL && traceShareOn() ? ' Ta trace est partagée anonymement (sans pseudo, début et fin masqués) ; désactivable dans ton profil.' : ''}</p>
+  ${TRACES_URL && !traceChoice() ? `<div class="card"><b>Partager anonymement tes traces ?</b><p class="small mute" style="margin:4px 0 10px">Sans pseudo ni identifiant, les 300 premiers et derniers mètres supprimés. Regroupées avec celles des autres, elles aident les collectivités à améliorer pistes cyclables et sentiers. Modifiable à tout moment dans ton profil.</p>
+    <button class="btn sm p" data-act="traceYes">Oui, je partage</button> <button class="btn sm" data-act="traceNo">Non merci</button></div>` : ''}`;
 }
 
 /* ---------- le film du défi ---------- */
@@ -1297,7 +1300,7 @@ function profileView() {
     <button class="btn p wide" data-act="profileSave" style="min-height:52px">${p.pseudo ? 'Enregistrer' : 'Commencer'}</button>
   </div>
   <p class="small mute">Votre pseudo, votre texte et vos activités sont publics. Votre âge n'est jamais affiché.</p>
-  ${TRACES_URL ? `<div class="card"><b>Partage anonyme des traces GPS</b><p class="small mute" style="margin:4px 0 10px">Vos sorties suivies en direct sont envoyées sans pseudo ni identifiant, les 300 premiers et derniers mètres supprimés. Elles servent, regroupées avec celles des autres, à aider les collectivités (pistes cyclables, sentiers).</p>
+  ${TRACES_URL ? `<div class="card"><b>Partage anonyme des traces GPS</b><p class="small mute" style="margin:4px 0 10px">Si vous l'activez, vos sorties suivies en direct sont envoyées sans pseudo ni identifiant, les 300 premiers et derniers mètres supprimés. Elles servent, regroupées avec celles des autres, à aider les collectivités (pistes cyclables, sentiers).</p>
     <button class="btn sm" data-act="traceShare" aria-pressed="${traceShareOn()}">${traceShareOn() ? '✅ Partage activé : désactiver' : 'Partage désactivé : activer'}</button></div>` : ''}
   ${p.pseudo ? `<div class="card"><b>Effacer mon profil</b><p class="small mute" style="margin:4px 0 10px">Supprime votre pseudo, votre âge et votre texte. Vos parcours publiés restent, affichés « Anonyme » ; supprimez-les d'abord si vous le souhaitez.</p>
     ${view.confirmPf ? '<button class="btn sm" data-act="profileDelYes" style="color:#C0392B;border-color:#C0392B">Confirmer l\'effacement</button> <button class="btn sm" data-act="profileDelNo">Annuler</button>' : '<button class="btn sm" data-act="profileDel">Effacer mon profil</button>'}</div>` : ''}`;
@@ -1445,7 +1448,8 @@ async function act(a, id, el) {
     case 'livePause': livePause(); break;
     case 'liveStop': liveStop(); break;
     case 'liveQuit': liveQuit(); break;
-    case 'traceShare': keepPf(); try { traceShareOn() ? localStorage.setItem('depart-traces-off', '1') : localStorage.removeItem('depart-traces-off'); } catch (e) {} view.redraw = true; render(); break;
+    case 'traceShare': keepPf(); traceSet(traceShareOn() ? 'off' : 'on'); view.redraw = true; render(); break;
+    case 'traceYes': case 'traceNo': traceSet(a === 'traceYes' ? 'on' : 'off'); render(); break;
     case 'liveMute': live && (live.mute = !live.mute, live.mute && liveSpeech.cancel(), render()); break;
     case 'liveMusic': window.open(`https://open.spotify.com/search/${encodeURIComponent('motivation ' + (live ? sportLabel(live.sport) : 'sport'))}/playlists`, '_blank', 'noopener'); break;
     case 'defi': defiOpen(id); break;
