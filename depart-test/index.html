@@ -28,7 +28,7 @@ button{cursor:pointer}
 <link rel="icon" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="theme-color" content="#12161C">
-<script src="shim.js?v=3"></script>
+<script src="shim.js?v=4"></script>
 </head>
 <body>
 <style>
@@ -916,7 +916,7 @@ function coach(t) {
   if (!live) return; live.log.unshift({ t, at: Date.now() }); live.log = live.log.slice(0, 6);
   const el = $('#lvLog'); if (el) el.innerHTML = liveLog();
   if (live.mute) return;
-  try { const u = new SpeechSynthesisUtterance(t.replace(/[^\p{L}\p{N}\s.,!?'’:;%-]/gu, '')); u.lang = 'fr-FR'; const v = speechSynthesis.getVoices().find(x => /^fr/i.test(x.lang)); if (v) u.voice = v; speechSynthesis.speak(u); } catch (e) {}
+  try { const u = new SpeechSynthesisUtterance(t.replace(/[^\p{L}\p{N}\s.,!?'’:;%-]/gu, '')); u.lang = 'fr-FR'; const v = window.frVoice && frVoice(); if (v) u.voice = v; speechSynthesis.speak(u); } catch (e) {}
 }
 const liveLog = () => live.log.map((x, i) => `<div class="msg b" style="${i ? 'opacity:.55' : ''}">💨 ${esc(x.t)}</div>`).join('');
 const pick = a => a[Math.floor(Math.random() * a.length)];

@@ -46,9 +46,12 @@
       onPartial(f) { cb.p = f; }, onFinal(f) { cb.f = f; }, onState(f) { cb.s = f; }
     };
   }
+  // voix française la plus naturelle : « Natural/Online » (Edge, voix neuronales), puis Google (Chrome), puis une voix fr-FR
+  window.frVoice = () => { const V = (window.speechSynthesis && speechSynthesis.getVoices() || []).filter(v => /^fr/i.test(v.lang));
+    return V.find(v => /natural|online|neural/i.test(v.name)) || V.find(v => /google/i.test(v.name)) || V.find(v => /fr[-_]FR/i.test(v.lang)) || V[0] || null; };
   function makeTts() {
     if (!('speechSynthesis' in window)) return null;
-    let cb = null; const voice = () => speechSynthesis.getVoices().find(v => /^fr/i.test(v.lang));
+    let cb = null; const voice = () => window.frVoice();
     return {
       speak(text) { return new Promise(res => { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'fr-FR'; const v = voice(); if (v) u.voice = v; u.rate = 1.05;
         u.onstart = () => cb && cb({ state: 'speaking' }); u.onend = u.onerror = () => { cb && cb({ state: 'idle' }); res(); }; speechSynthesis.speak(u); }); },
@@ -134,8 +137,14 @@
   window.__native = !!P;
   if (P && P.TextToSpeech) {
     window.SpeechSynthesisUtterance = function (text) { this.text = text; this.lang = 'fr-FR'; this.rate = 1; };
+    // ponytail: voix « network » de Google (neuronale, en ligne) si présente, sinon une voix française locale ; ajouter un choix de voix dans le profil si un téléphone tombe mal
+    let natVoice; P.TextToSpeech.getSupportedVoices().then(({ voices }) => {
+      const fr = (voices || []).map((v, i) => ({ v, i })).filter(o => /^fr[-_]FR/i.test(o.v.lang)), id = o => (o.v.name || '') + ' ' + (o.v.voiceURI || '');
+      const best = fr.find(o => /network/i.test(id(o))) || fr.find(o => /local/i.test(id(o))) || fr[0]; if (best) natVoice = best.i;
+    }).catch(() => {});
+    const say = (u, voice) => P.TextToSpeech.speak({ text: u.text, lang: 'fr-FR', rate: 1.0, category: 'playback', ...(voice != null ? { voice } : {}) });
     window.speechSynthesis = { getVoices: () => [], cancel() { P.TextToSpeech.stop().catch(() => {}); },
-      speak(u) { u.onstart && u.onstart(); P.TextToSpeech.speak({ text: u.text, lang: 'fr-FR', rate: 1.0, category: 'playback' }).then(() => u.onend && u.onend(), () => u.onerror && u.onerror()); } };
+      speak(u) { u.onstart && u.onstart(); say(u, natVoice).catch(() => natVoice != null ? say(u) : Promise.reject()).then(() => u.onend && u.onend(), () => u.onerror && u.onerror()); } };  // voix réseau hors ligne : on retombe sur la voix par défaut
   }
   /* Micro : la WebView Android n'a pas de reconnaissance vocale qui marche, on passe par le plugin natif */
   function makeNativeDictation() {
