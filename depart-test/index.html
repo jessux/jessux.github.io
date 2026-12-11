@@ -149,7 +149,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
 .spt .e{grid-row:span 2;font-size:28px;line-height:1}
 .spt b{font:700 22px/1.15 'Space Grotesk',sans-serif;font-variant-numeric:tabular-nums}
 .spt .l{font-size:13px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.spt .off{opacity:.55}.spt .off b{font-size:15px;color:var(--mute)}
+.spt .alt b{font-size:15px;color:var(--acc-ink)}.spt .off{opacity:.55}.spt .off b{font-size:15px;color:var(--mute)}
 .bars .b{display:grid;grid-template-columns:minmax(52px,auto) minmax(0,1fr) 78px;gap:8px;align-items:center;font-size:13px;margin:5px 0}
 .bars .t{height:14px;background:var(--soft);border-radius:7px;overflow:hidden}.bars .t i{display:block;height:100%;background:var(--acc);border-radius:7px}
 .bars .b.top span:first-child{font-weight:700;color:var(--acc-ink)}
@@ -257,9 +257,9 @@ const traceSet = v => { try { localStorage.setItem('depart-traces', v); } catch 
 
 let db = null, user = null, dl = null, me = null, admin = false, canWrite = null;
 // index des zones : { '43_3': { n: parcours, km, s: { rando: n, … } } } -> totaux France sans tout charger
-let osmRoutes = [], osmDone = new Set(), osmTotal = 0, osmKm = 0, osmSp = {};
+let osmRoutes = [], osmDone = new Set(), osmTotal = 0, osmKm = 0, osmSp = {}, osmSpAll = {};
 const osmIdx = fetch('osm/index.json').then(r => r.json()).catch(() => ({}));
-osmIdx.then(i => { for (const v of Object.values(i)) { osmTotal += v.n || 0; osmKm += v.km || 0; for (const [k, n] of Object.entries(v.s || {})) osmSp[k] = (osmSp[k] || 0) + n; } if (loaded.routes && ['community', 'user'].includes(view.name)) render(); });
+osmIdx.then(i => { for (const v of Object.values(i)) { osmTotal += v.n || 0; osmKm += v.km || 0; for (const [k, n] of Object.entries(v.p || v.s || {})) osmSp[k] = (osmSp[k] || 0) + n; for (const [k, n] of Object.entries(v.s || {})) osmSpAll[k] = (osmSpAll[k] || 0) + n; } if (loaded.routes && ['community', 'user'].includes(view.name)) render(); });
 let routes = [], likes = [], ratings = [], follows = [], dones = [], reports = [], pseudos = {}, loaded = { routes: false, profiles: false };
 let view = { name: 'list' }, draft = null, busy = false;
 let towns = null, townsLoading = null;
@@ -1207,7 +1207,7 @@ function communityView() {
   // tous les parcours : ceux des membres + tous les itinéraires OSM de France (totaux de osm/index.json, seuls ceux autour du lieu sont chargés)
   const RC = routes.filter(r => r.createdBy !== 'osm');
   const U = people(), C = U.filter(u => routesOf(u).length), withoutAuthor = RC.filter(r => !pseudos[authorOf(r)]).length;
-  const rows = SPORTS.map(([k, l]) => ({ k, label: l, n: RC.filter(r => sportsOf(r).includes(k)).length + (osmSp[k] || 0) })).sort((a, b) => b.n - a.n);
+  const rows = SPORTS.map(([k, l]) => ({ k, label: l, n: RC.filter(r => sportsOf(r)[0] === k).length + (osmSp[k] || 0), any: RC.filter(r => sportsOf(r).includes(k)).length + (osmSpAll[k] || 0) })).sort((a, b) => b.n - a.n || b.any - a.any); // chaque parcours compté une fois, dans son activité principale : la somme des tuiles = le total
   const big = (n, l, sub) => `<div class="fact"><div class="k">${l}</div><b style="font-size:34px">${nf(n)}</b>${sub ? `<p>${sub}</p>` : ''}</div>`;
   return `<h1 style="font-size:30px;margin:4px 0 6px">La communauté en chiffres</h1>
   <p class="mute" style="margin:0 0 14px">Mis à jour en direct, au ${new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}.</p>
@@ -1217,8 +1217,8 @@ function communityView() {
     ${big(RC.length + osmTotal, 'Parcours publiés', `${nf(RC.reduce((s, r) => s + (r.distance || 0), 0) + osmKm)} km au total · ${nf(RC.length)} par les membres, ${nf(osmTotal)} itinéraires OpenStreetMap${withoutAuthor ? ` · dont ${withoutAuthor} d'un profil effacé` : ''}`)}
   </div>
   <div class="sec">Parcours par activité</div>
-  <div class="spt">${rows.map(r => r.n ? `<button data-act="statSport" data-id="${r.k}"><span class="e" aria-hidden="true">${SP_E[r.k]}</span><b>${nf(r.n)}</b><span class="l">${esc(r.label)}</span></button>` : `<div class="off"><span class="e" aria-hidden="true">${SP_E[r.k]}</span><b>Bientôt</b><span class="l">${esc(r.label)}</span></div>`).join('')}</div>
-  <p class="small mute" style="margin:8px 0 0">Un parcours peut compter dans plusieurs activités. Touchez une activité pour voir ses parcours.</p>
+  <div class="spt">${rows.map(r => r.n || r.any ? `<button data-act="statSport" data-id="${r.k}"${r.n ? '' : ' class="alt"'}><span class="e" aria-hidden="true">${SP_E[r.k]}</span><b>${r.n ? nf(r.n) : 'Voir'}</b><span class="l">${esc(r.label)}</span></button>` : `<div class="off"><span class="e" aria-hidden="true">${SP_E[r.k]}</span><b>Bientôt</b><span class="l">${esc(r.label)}</span></div>`).join('')}</div>
+  <p class="small mute" style="margin:8px 0 0">Chaque parcours compte une fois, dans son activité principale : total ${nf(RC.length + osmTotal)}. Touchez une activité pour voir tous les parcours qui s'y prêtent.</p>
   <div class="sec">Classement du mois</div>${leaderboard()}
   <div class="sec">Niveaux des membres</div>${levelPie(U)}
   ${pointsHelp()}`;
