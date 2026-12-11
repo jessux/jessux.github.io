@@ -69,7 +69,7 @@ public class MainActivity extends BridgeActivity {
                 PackageInstaller.Session s = pi.openSession(pi.createSession(p));
                 OutputStream o = s.openWrite("depart.apk", 0, apk.length);
                 o.write(apk); s.fsync(o); o.close();
-                toast("Installation de Départ v" + want + "… l'appli va redémarrer");
+                toast("Installation de Départ v" + want + "… rouvre l'appli dans quelques secondes");
                 Intent back = new Intent(me, MainActivity.class).setAction("fr.depart.app.MAJ");
                 s.commit(PendingIntent.getActivity(me, 0, back, PendingIntent.FLAG_UPDATE_CURRENT
                         | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0)).getIntentSender());
