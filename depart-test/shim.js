@@ -132,6 +132,33 @@
     return { text: `${pick(HI)} Voilà ${r.parcours.length > 1 ? 'mes ' + r.parcours.length + ' idées' : 'mon idée'}${r.centre ? ' autour de ' + r.centre : ''}${widened} :\n${lines.join('\n')}\nDurées estimées avec des allures types. ${pick(['Le canapé peut attendre.', 'Les excuses, elles, restent à la maison.', 'Pense à la gourde !', 'Le coyote n\'a qu\'à bien se tenir.'])}\nPARCOURS: ${r.parcours.map(p => p.id).join(',')}` };
   }
 
+  /* ---------- Bip bip IA : relais OpenRouter (window.BIP_URL), outils exécutés ici ; mots-clés si l'IA ne répond pas ---------- */
+  async function aiBip(conv, opts) {
+    const url = window.BIP_URL; if (!url) return localBip(conv, opts);
+    const T = Object.fromEntries(opts.tools.map(x => [x.name, x]));
+    const tools = opts.tools.map(x => ({ type: 'function', function: { name: x.name, description: x.description, parameters: x.inputSchema } }));
+    const msgs = conv.map(m => ({ role: m.role, content: m.content }));
+    try {
+      for (let i = 0; i < 6; i++) { // ponytail: 6 allers-retours d'outils max, puis repli mots-clés
+        const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: msgs, tools }), signal: opts.signal });
+        if (r.status === 429) throw { code: 'rate_limited' };
+        if (!r.ok) throw new Error('bip ' + r.status);
+        const m = await r.json();
+        if (!m.tool_calls || !m.tool_calls.length) { if (!m.content) throw new Error('vide'); opts.onText && opts.onText({ text: m.content }); return { text: /PARCOURS\s*:/i.test(m.content) ? m.content : m.content + '\nPARCOURS:' }; }
+        msgs.push({ role: 'assistant', content: m.content || null, tool_calls: m.tool_calls });
+        for (const c of m.tool_calls) {
+          let out; try { const t = T[c.function && c.function.name]; out = t ? await t.execute(JSON.parse(c.function.arguments || '{}')) : { erreur: 'outil inconnu' }; } catch (e) { out = { erreur: 'outil en échec' }; }
+          msgs.push({ role: 'tool', tool_call_id: c.id, content: JSON.stringify(out) });
+        }
+      }
+      throw new Error('trop d\'outils');
+    } catch (e) {
+      if (opts.signal && opts.signal.aborted) throw e;
+      if (e && e.code === 'rate_limited') throw e;
+      return localBip(conv, opts);
+    }
+  }
+
   /* ---------- appli Android (Capacitor) : voix et partage natifs ---------- */
   const P = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() ? window.Capacitor.Plugins : null;
   window.__native = !!P;
@@ -189,6 +216,6 @@
   };
   downloads.save = (orig => async o => { const b = o.data instanceof Blob ? o.data : new Blob([o.data]); if (await window.__shareFile(new File([b], o.filename), o.filename).catch(() => false)) return; return orig(o); })(downloads.save);
 
-  const services = { db: async () => { await seeded; return db; }, user: async () => user, downloads: async () => downloads, dictation: async () => P && P.SpeechRecognition ? makeNativeDictation() : makeDictation(), tts: async () => makeTts(), sample: async () => localBip };
+  const services = { db: async () => { await seeded; return db; }, user: async () => user, downloads: async () => downloads, dictation: async () => P && P.SpeechRecognition ? makeNativeDictation() : makeDictation(), tts: async () => makeTts(), sample: async () => aiBip };
   window.claude = { use: n => services[n] ? services[n]() : Promise.reject(new Error('indisponible')) };
 })();

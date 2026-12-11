@@ -28,7 +28,7 @@ button{cursor:pointer}
 <link rel="icon" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="theme-color" content="#12161C">
-<script src="shim.js?v=4"></script>
+<script src="shim.js?v=5"></script>
 </head>
 <body>
 <style>
@@ -230,6 +230,7 @@ const pad = n => String(n).padStart(2, '0');
 const todayIso = () => { const t = new Date(); return `${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`; };
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const TRACES_URL = 'https://trees-clinic-industries-shopper.trycloudflare.com/traces'; // ex. 'https://traces.exemple.fr/traces' (serveur : depart-serveur/). Vide = aucun envoi.
+window.BIP_URL = TRACES_URL && TRACES_URL.replace(/\/traces$/, '/bip'); // IA de Bip bip (relais OpenRouter sur le même serveur) ; vide = Bip bip sans IA
 const traceChoice = () => { try { return localStorage.getItem('depart-traces'); } catch (e) { return 'off'; } }, traceShareOn = () => traceChoice() === 'on';
 const traceSet = v => { try { localStorage.setItem('depart-traces', v); } catch (e) {} };
 
@@ -859,7 +860,7 @@ function bipView() {
   ${listening ? '<p class="small" style="margin:6px 0 0;color:#C0392B;font-weight:600">● Je vous écoute… touchez à nouveau le micro quand vous avez fini.</p>' : ''}
   <div class="bipin">${dict ? `<button class="btn mic" data-act="bipMic" aria-pressed="${listening}" aria-label="${listening ? 'Arrêter et envoyer' : 'Parler à Bip bip'}" ${bipBusy || sample === null ? 'disabled' : ''}>🎤</button>` : ''}<textarea id="bipQ" rows="1" maxlength="600" placeholder="${dict ? 'Touchez 🎤 pour parler, ou écrivez' : 'Ex. : une marche d\'1 h autour de moi'}" ${bipBusy || sample === null ? 'disabled' : ''}>${esc(bipDraft)}</textarea><button class="btn p" data-act="bipSend" ${bipBusy || sample === null ? 'disabled' : ''} aria-label="Envoyer">Envoyer</button></div>
   ${tts ? `<div class="row" style="margin:0 0 8px;flex-wrap:wrap"><label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="bipSpeak" style="width:20px;height:20px;accent-color:var(--acc)"${speakOn ? ' checked' : ''}>🔊 Bip bip répond à voix haute</label>${speaking ? '<button class="btn sm" data-act="bipHush">Stop</button>' : ''}</div>` : ''}
-  <p class="small mute" style="margin:0">Version de test : Bip bip comprend des demandes simples, sans IA. Vérifiez le tracé, la météo et les conditions avant de partir. Durées estimées à partir d'allures types.</p>`;
+  <p class="small mute" style="margin:0">${window.BIP_URL ? 'Bip bip utilise une IA gratuite (via OpenRouter) : ce que vous lui écrivez et les communes citées partent chez le fournisseur du modèle, votre position GPS reste dans le téléphone. N\'y mettez rien de personnel.' : 'Bip bip comprend des demandes simples, sans IA.'} Vérifiez le tracé, la météo et les conditions avant de partir. Durées estimées à partir d'allures types.</p>`;
 }
 function bipMic() {
   if (!dict || bipBusy) return;

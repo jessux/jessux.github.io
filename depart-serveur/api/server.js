@@ -1,4 +1,4 @@
-// Départ – collecte des traces anonymes. POST /traces, GET /sante.
+// Départ – collecte des traces anonymes (POST /traces), relais IA de Bip bip (POST /bip), GET /sante.
 import http from 'node:http';
 import pg from 'pg';
 
@@ -10,7 +10,28 @@ const MAX_BODY = 512 * 1024, MAX_PTS = 20000;
 // Anti-abus simple : 30 envois par IP et par heure (l'IP n'est jamais stockée).
 const hits = new Map();
 setInterval(() => hits.clear(), 3600e3).unref();
-const tooMany = ip => { const n = (hits.get(ip) || 0) + 1; hits.set(ip, n); return n > 30; };
+const tooMany = (ip, k = '', max = 30) => { const n = (hits.get(k + ip) || 0) + 1; hits.set(k + ip, n); return n > max; };
+
+// Bip bip : relaie la conversation vers OpenRouter (la clé reste ici). Les outils tournent dans le téléphone ;
+// rien n'est stocké ni journalisé. ponytail: 60 questions/h/IP en mémoire, à revoir si l'appli grossit.
+const OR_KEY = process.env.OPENROUTER_API_KEY, OR_MODEL = process.env.BIP_MODEL || 'openrouter/free';
+async function bip(req, res) {
+  if (!OR_KEY) return send(res, 503, { erreur: 'ia non configurée' });
+  if (tooMany(req.headers['x-forwarded-for'] || req.socket.remoteAddress, 'bip:', 60)) return send(res, 429, { erreur: 'trop de requêtes' });
+  let raw = '', size = 0;
+  for await (const c of req) { size += c.length; if (size > 96 * 1024) return send(res, 413, { erreur: 'trop gros' }); raw += c; }
+  let b; try { b = JSON.parse(raw); } catch { return send(res, 400, { erreur: 'json invalide' }); }
+  if (!Array.isArray(b.messages) || !b.messages.length || b.messages.length > 40 || (b.tools && (!Array.isArray(b.tools) || b.tools.length > 8))) return send(res, 400, { erreur: 'requête invalide' });
+  try {
+    const r = await fetch('https://openrouter.ai/api/v1/chat/completions', { method: 'POST', signal: AbortSignal.timeout(60e3),
+      headers: { Authorization: 'Bearer ' + OR_KEY, 'Content-Type': 'application/json', 'X-Title': 'Depart' },
+      body: JSON.stringify({ model: OR_MODEL, messages: b.messages, tools: b.tools, max_tokens: 1200 }) });
+    const j = await r.json().catch(() => ({}));
+    const m = j.choices && j.choices[0] && j.choices[0].message;
+    if (!r.ok || !m) { console.error('bip', r.status, j.error && j.error.message); return send(res, r.status === 429 ? 429 : 502, { erreur: 'ia indisponible' }); }
+    send(res, 200, { content: m.content || '', tool_calls: m.tool_calls || [] });
+  } catch (e) { console.error('bip', e.message); send(res, 502, { erreur: 'ia indisponible' }); }
+}
 
 const send = (res, code, body) => {
   res.writeHead(code, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': ORIGIN, 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' });
@@ -26,6 +47,7 @@ function valid(t) {
 http.createServer(async (req, res) => {
   if (req.method === 'OPTIONS') return send(res, 204);
   if (req.method === 'GET' && req.url === '/sante') return send(res, 200, { ok: true });
+  if (req.method === 'POST' && req.url === '/bip') return bip(req, res);
   if (req.method !== 'POST' || req.url !== '/traces') return send(res, 404, { erreur: 'introuvable' });
   if (tooMany(req.headers['x-forwarded-for'] || req.socket.remoteAddress)) return send(res, 429, { erreur: 'trop de requêtes' });
   let raw = '', size = 0;
