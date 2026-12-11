@@ -23,10 +23,11 @@ async function bip(req, res) {
   for await (const c of req) { size += c.length; if (size > 96 * 1024) return send(res, 413, { erreur: 'trop gros' }); raw += c; }
   let b; try { b = JSON.parse(raw); } catch { return send(res, 400, { erreur: 'json invalide' }); }
   if (!Array.isArray(b.messages) || !b.messages.length || b.messages.length > 40 || (b.tools && (!Array.isArray(b.tools) || b.tools.length > 8))) return send(res, 400, { erreur: 'requête invalide' });
+  // reasoning low + 4000 jetons : sinon la réflexion du modèle mange tout le budget et la réponse sort vide
   try {
     const r = await fetch('https://openrouter.ai/api/v1/chat/completions', { method: 'POST', signal: AbortSignal.timeout(30e3),
       headers: { Authorization: 'Bearer ' + OR_KEY, 'Content-Type': 'application/json', 'X-Title': 'Depart' },
-      body: JSON.stringify({ model: OR_MODEL, messages: b.messages, tools: b.tools, max_tokens: 1200 }) });
+      body: JSON.stringify({ model: OR_MODEL, messages: b.messages, tools: b.tools, max_tokens: 4000, reasoning: { effort: 'low' } }) });
     const j = await r.json().catch(() => ({}));
     const m = j.choices && j.choices[0] && j.choices[0].message;
     if (!r.ok || !m) { console.error('bip', r.status, j.error && j.error.message); return send(res, r.status === 429 ? 429 : 502, { erreur: 'ia indisponible' }); }

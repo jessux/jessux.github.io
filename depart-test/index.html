@@ -848,6 +848,7 @@ Règles :
 - Si trop peu de résultats, élargis une fois (rayon, durée), dis-le, puis présente ce que tu as. S'il n'y a rien, dis-le franchement et suggère de créer un parcours.
 - Présente chaque proposition sur une ligne : nom, distance, durée estimée, distance depuis le point de départ de la recherche, un mot sur l'intérêt (notes, officiel…). Rappelle que les durées sont des estimations.
 - Termine TOUJOURS ta réponse par une ligne seule au format exact : PARCOURS: id1,id2,… (les id des parcours proposés, dans l'ordre), ou PARCOURS: (vide) si aucun.
+- Texte simple, sans Markdown (pas d'astérisques, de titres ni de gras) : il s'affiche tel quel.
 - Pas de conseil médical. Rappelle la prudence (météo, eau, téléphone chargé) seulement si c'est utile.`;
 function bipCards(ids) { const L = ids.map(i => routes.find(r => r.id === i)).filter(Boolean); return L.length ? `<div style="margin:4px 0 10px">${L.map(r => routeCard(r)).join('')}</div>` : ''; }
 function splitIds(t) { const m = String(t || '').match(/\n?\s*PARCOURS\s*:\s*([^\n]*)\s*$/i); return m ? { text: t.slice(0, m.index).trim(), ids: m[1].split(/[,\s]+/).map(x => x.trim()).filter(Boolean) } : { text: String(t || '').replace(/\n?\s*PARCOURS\s*:?\s*$/i, '').trim(), ids: [] }; }
