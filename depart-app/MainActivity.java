@@ -61,7 +61,7 @@ public class MainActivity extends BridgeActivity {
             try {
                 toast("Nouvelle version de Départ (v" + want + ") : téléchargement…");
                 byte[] apk = fetch(REL + "depart.apk");
-                // ponytail: sortie en cours = on réessaiera au prochain lancement
+                // ponytail: sortie en cours = on attend la fin (vérifié chaque minute) ; l'APK reste en mémoire en attendant
                 while (busy()) Thread.sleep(60000);
                 PackageInstaller pi = getPackageManager().getPackageInstaller();
                 PackageInstaller.SessionParams p = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
