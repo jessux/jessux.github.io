@@ -1,10 +1,13 @@
 name: APK Départ
 on:
   push:
-    paths: ['depart-test/**', 'depart-app/**', '.github/workflows/depart-apk.yml']
+    branches: [main]
+    # ponytail: pas depart-test/** : l'APK charge le site en ligne, une modif du site n'a pas besoin d'une nouvelle APK
+    paths: ['depart-app/**', '.github/workflows/depart-apk.yml']
   workflow_dispatch:
 permissions:
   contents: write
+concurrency: depart-apk
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -35,6 +38,13 @@ jobs:
           node -e "const f='capacitor.config.json',c=require('./'+f);c.server={url:'https://jessux.github.io/depart-test/',errorPath:'offline.html',androidScheme:'https'};c.android={adjustMarginsForEdgeToEdge:'force'};require('fs').writeFileSync(f,JSON.stringify(c,null,2))"
           cat capacitor.config.json
           npx cap add android
+          # Mise à jour automatique : versionCode = n° de build, MainActivity qui s'installe depuis la dernière Release
+          VERSION=$GITHUB_RUN_NUMBER && echo "VERSION=$VERSION" >> "$GITHUB_ENV" && echo "$VERSION" > ../version.txt
+          sed -i -E "s/versionCode [0-9]+/versionCode $VERSION/; s/versionName \"[^\"]*\"/versionName \"$VERSION\"/" android/app/build.gradle
+          grep -q "versionCode $VERSION" android/app/build.gradle
+          cp ../depart-app/MainActivity.java android/app/src/main/java/fr/depart/app/MainActivity.java
+          sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#&\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />#' android/app/src/main/AndroidManifest.xml
+          grep -q REQUEST_INSTALL_PACKAGES android/app/src/main/AndroidManifest.xml
           cp -r ../depart-app/assets assets
           npx -y @capacitor/assets generate --android --iconBackgroundColor '#12161C' --iconBackgroundColorDark '#12161C' --splashBackgroundColor '#12161C' --splashBackgroundColorDark '#12161C'
           sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#&\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />#' android/app/src/main/AndroidManifest.xml
@@ -43,10 +53,8 @@ jobs:
           cd android && ./gradlew assembleDebug --no-daemon -q
           cp app/build/outputs/apk/debug/app-debug.apk ../../depart.apk
           "$(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner" verify --print-certs ../../depart.apk | grep SHA-256 || true
-      - uses: softprops/action-gh-release@v2
-        with:
-          tag_name: depart-apk
-          name: Départ – APK de test
-          body: Appli Android de test de Départ. Téléchargez depart.apk sur le téléphone et autorisez l'installation depuis cette source.
-          files: depart.apk
-          make_latest: true
+      - name: Publier la release (les téléphones s'y mettent à jour au lancement)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: ${{ github.event.head_commit.message }}
+        run: gh release create "depart-v$VERSION" depart.apk version.txt --latest --title "Départ v$VERSION" --notes "${NOTES:-Version $VERSION}"

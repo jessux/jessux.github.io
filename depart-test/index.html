@@ -211,7 +211,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const pad = n => String(n).padStart(2, '0');
 const todayIso = () => { const t = new Date(); return `${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`; };
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-const TRACES_URL = ''; // ex. 'https://traces.exemple.fr/traces' (serveur : depart-serveur/). Vide = aucun envoi.
+const TRACES_URL = 'https://trees-clinic-industries-shopper.trycloudflare.com/traces'; // ex. 'https://traces.exemple.fr/traces' (serveur : depart-serveur/). Vide = aucun envoi.
 const traceChoice = () => { try { return localStorage.getItem('depart-traces'); } catch (e) { return 'off'; } }, traceShareOn = () => traceChoice() === 'on';
 const traceSet = v => { try { localStorage.setItem('depart-traces', v); } catch (e) {} };
 
