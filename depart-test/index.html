@@ -1225,7 +1225,9 @@ function listView() {
   h += `<button class="btn wide" data-act="community" style="margin-top:4px">📊 La communauté en chiffres</button>`;
   if (admin) h += modBlock();
   if (canWrite === false) h += `<p class="note">Vous êtes en lecture seule : demandez un accès « Contributeur » pour publier, aimer ou suivre.</p>`;
-  return h;
+  // n° de l'APK : ajouté au user agent par la construction (appendUserAgent) ; date du site = mise en ligne (Last-Modified de GitHub Pages)
+  const apk = (navigator.userAgent.match(/DepartApp\/(\d+)/) || [])[1], site = new Date(document.lastModified).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  return h + `<p class="small mute" style="text-align:center;margin:24px 0 8px">Départ · ${apk ? 'appli v' + apk + ' · ' : ''}site du ${site}</p>`;
 }
 function modBlock() {
   const by = {}; openReports().forEach(x => { if (x.routeId) (by[x.routeId] ||= []).push(x); });
