@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.PendingIntent;
 import android.content.Intent;
 import android.content.pm.PackageInstaller;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.widget.Toast;
@@ -15,6 +16,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.concurrent.CountDownLatch;
 
 /** Copié par .github/workflows/depart-apk.yml à la place du MainActivity généré par Capacitor. */
 public class MainActivity extends BridgeActivity {
@@ -32,33 +34,54 @@ public class MainActivity extends BridgeActivity {
                 getBridge().getWebView().evaluateJavascript("window.departBack ? departBack() : false", v -> { if (!"true".equals(v)) finish(); });
             }
         });
-        update();
+        if (!installResult(getIntent())) update();
+    }
+
+    private void toast(final String t) {
+        runOnUiThread(() -> Toast.makeText(this, t, Toast.LENGTH_LONG).show());
+    }
+
+    /** Vrai si le site signale une sortie GPS en cours (on n'installe pas : l'installation ferme l'appli). */
+    private boolean busy() throws InterruptedException {
+        final boolean[] r = { false }; final CountDownLatch done = new CountDownLatch(1);
+        runOnUiThread(() -> getBridge().getWebView().evaluateJavascript("window.departBusy ? departBusy() : false", v -> { r[0] = "true".equals(v); done.countDown(); }));
+        done.await(); return r[0];
     }
 
     /** Au lancement : s'il existe une version plus récente sur GitHub, on la télécharge et on l'installe. */
     private void update() {
         final Activity me = this;
-        new Thread(new Runnable() { @Override public void run() {
+        new Thread(() -> {
+            long want;
             try {
                 long have = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
-                if (Long.parseLong(new String(fetch(REL + "version.txt"), "UTF-8").trim()) <= have) return;
+                want = Long.parseLong(new String(fetch(REL + "version.txt"), "UTF-8").trim());
+                if (want <= have) return;
+            } catch (Exception e) { return; } // hors ligne, GitHub injoignable… : on garde la version installée
+            try {
+                toast("Nouvelle version de Départ (v" + want + ") : téléchargement…");
                 byte[] apk = fetch(REL + "depart.apk");
+                // ponytail: sortie en cours = on réessaiera au prochain lancement
+                while (busy()) Thread.sleep(60000);
                 PackageInstaller pi = getPackageManager().getPackageInstaller();
                 PackageInstaller.SessionParams p = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
                 if (Build.VERSION.SDK_INT >= 31) p.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
                 PackageInstaller.Session s = pi.openSession(pi.createSession(p));
                 OutputStream o = s.openWrite("depart.apk", 0, apk.length);
                 o.write(apk); s.fsync(o); o.close();
-                runOnUiThread(new Runnable() { @Override public void run() {
-                    Toast.makeText(me, "Mise à jour de Départ… rouvrez l'appli ensuite", Toast.LENGTH_LONG).show();
-                }});
-                // ponytail: l'installation ferme l'appli, même si une sortie GPS vient d'être lancée ; ne vérifier qu'hors suivi si ça gêne
+                toast("Installation de Départ v" + want + "… l'appli va redémarrer");
                 Intent back = new Intent(me, MainActivity.class).setAction("fr.depart.app.MAJ");
                 s.commit(PendingIntent.getActivity(me, 0, back, PendingIntent.FLAG_UPDATE_CURRENT
                         | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0)).getIntentSender());
                 s.close();
-            } catch (Exception e) { /* hors ligne, GitHub injoignable… : on garde la version installée */ }
-        }}).start();
+            } catch (Exception e) { manual(); }
+        }).start();
+    }
+
+    /** Plan B (téléphone qui bloque l'installation, ex. Xiaomi) : on ouvre le lien de l'APK dans le navigateur. */
+    private void manual() {
+        toast("Le téléphone a bloqué la mise à jour : installe depart.apk depuis le navigateur");
+        runOnUiThread(() -> { try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(REL + "depart.apk"))); } catch (Exception ignored) {} });
     }
 
     private static byte[] fetch(String url) throws IOException {
@@ -72,12 +95,23 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
-    /** Retour de l'installation : si le système veut une confirmation (première fois, Android < 12…), on ouvre son écran. */
     @Override
     protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
-        if (i.getIntExtra(PackageInstaller.EXTRA_STATUS, 0) != PackageInstaller.STATUS_PENDING_USER_ACTION) return;
-        Intent ok = i.getParcelableExtra(Intent.EXTRA_INTENT);
-        if (ok != null) startActivity(ok);
+        installResult(i);
+    }
+
+    /** Retour de l'installation (onNewIntent, ou onCreate si l'appli avait été fermée entre-temps). */
+    private boolean installResult(Intent i) {
+        if (i == null || !"fr.depart.app.MAJ".equals(i.getAction())) return false;
+        int st = i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_SUCCESS);
+        if (st == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            // Android demande une confirmation (première mise à jour, source à autoriser…) : on ouvre son écran
+            Intent ok = i.getParcelableExtra(Intent.EXTRA_INTENT);
+            if (ok != null) try { startActivity(ok); return true; } catch (Exception ignored) {}
+            manual();
+        } else if (st != PackageInstaller.STATUS_SUCCESS && st != PackageInstaller.STATUS_FAILURE_ABORTED) manual();
+        // STATUS_FAILURE_ABORTED = l'utilisateur a dit non : on réessaiera au prochain lancement
+        return true;
     }
 }
