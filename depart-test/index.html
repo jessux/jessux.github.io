@@ -211,6 +211,8 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const pad = n => String(n).padStart(2, '0');
 const todayIso = () => { const t = new Date(); return `${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`; };
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const TRACES_URL = ''; // ex. 'https://traces.exemple.fr/traces' (serveur : depart-serveur/). Vide = aucun envoi.
+const traceShareOn = () => { try { return localStorage.getItem('depart-traces-off') !== '1'; } catch (e) { return false; } };
 
 let db = null, user = null, dl = null, me = null, admin = false, canWrite = null;
 let routes = [], likes = [], ratings = [], follows = [], dones = [], reports = [], pseudos = {}, loaded = { routes: false, profiles: false };
@@ -882,7 +884,7 @@ async function liveStart(rid) {
   if (me && !hasProfile()) { go({ name: 'profile' }); toast('Choisissez d\'abord un pseudo'); return; }
   if (!navigator.geolocation) { toast('Pas de GPS sur cet appareil : utilisez « J\'ai fait ce parcours »'); return; }
   const prenom = hasProfile() ? nm(me) : 'champion';
-  live = { rid, sport: sportsOf(rt)[0], name: rt.name, target: rt.distance || 0, t0: Date.now(), pauseMs: 0, paused: false, km: 0, last: null, kmMarks: [], log: [], mute: false, fix: false, prenom, said: {} };
+  live = { rid, sport: sportsOf(rt)[0], name: rt.name, target: rt.distance || 0, t0: Date.now(), pauseMs: 0, paused: false, km: 0, last: null, kmMarks: [], log: [], mute: false, fix: false, prenom, said: {}, pts: [] };
   go({ name: 'live' });
   coach(pick([`C'est parti ${prenom} ! Je cherche le GPS… garde l'appli ouverte à l'écran.`, `Bip bip ! En route ${prenom}. Laisse l'écran allumé, je m'occupe du reste.`]));
   live.watch = navigator.geolocation.watchPosition(livePos, e => { if (e.code === 1) { coach('Je n\'ai pas accès à ta position. Autorise la localisation, ou utilise « J\'ai fait ce parcours » à la fin.'); } }, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
@@ -896,7 +898,7 @@ function livePos(p) {
   const pt = [c.latitude, c.longitude], now = p.timestamp || Date.now();
   if (!live.fix) { live.fix = true; coach('GPS trouvé ! Le chrono tourne, je te parle à chaque kilomètre.'); }
   if (live.last) { const d = hav(live.last.pt, pt), dt = (now - live.last.at) / 1000; if (d < 0.004) return; if (dt > 0 && d / dt * 3600 > (isBike(live.sport) ? 90 : 35)) return; live.km += d; }
-  live.last = { pt, at: now }; liveKm();
+  live.last = { pt, at: now }; live.pts.push([+pt[0].toFixed(5), +pt[1].toFixed(5)]); liveKm();
 }
 function liveKm() {
   const k = Math.floor(live.km); if (k < 1 || live.kmMarks.length >= k) return;
@@ -924,7 +926,17 @@ async function liveStop() {
   if (!live) return; const ms = elapsed(), km = Math.round(live.km * 100) / 100, L = live; liveEnd();
   if (km < 0.2) { live = null; liveSpeech.cancel(); toast('Moins de 200 m enregistrés : sortie non comptée. Utilisez « J\'ai fait ce parcours » si besoin.'); go({ name: 'rv', id: L.rid }, false); return; }
   try { await db.doc(`dones/${me}_${L.rid}_${Date.now().toString(36)}`).set({ routeId: L.rid, uid: me, at: L.t0, live: true, km, sec: Math.round(ms / 1000), sport: L.sport }); } catch (e) {}
+  shareTrace(L, km, ms);
   live = { ...L, done: { km, ms } }; coach(`Bravo ${L.prenom} ! ${nf(km, 1)} kilomètres en ${clock(ms)}. +5 points. Et si tu lançais un défi à un ami ?`); render();
+}
+// Envoi anonyme : sans identifiant, 300 m coupés au début et à la fin (protège le domicile).
+function shareTrace(L, km, ms) {
+  if (!TRACES_URL || !traceShareOn()) return;
+  const p = L.pts || []; let a = 0, b = p.length - 1, d = 0;
+  while (a < b && d < 0.3) d += hav(p[a], p[++a]);
+  d = 0; while (b > a && d < 0.3) d += hav(p[b - 1], p[b--]);
+  const pts = p.slice(a, b + 1); if (pts.length < 2) return;
+  fetch(TRACES_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sport: normSport(L.sport), heure: new Date(L.t0).toISOString(), km, sec: Math.round(ms / 1000), pts }) }).catch(() => {});
 }
 function liveQuit() { const id = live && live.rid; liveEnd(); live = null; liveSpeech.cancel(); if (id) go({ name: 'rv', id }, false); else go({ name: 'list' }, false); }
 function liveView() {
@@ -942,7 +954,7 @@ function liveView() {
   <div id="lvLog">${liveLog()}</div>
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0"><button class="btn" data-act="livePause" style="min-height:56px">${live.paused ? '▶ Reprendre' : '⏸ Pause'}</button><button class="btn" data-act="liveMusic" style="min-height:56px">🎵 Musique</button></div>
   <button class="btn p wide" data-act="liveStop" style="min-height:60px;font-size:18px">🏁 Terminer</button>
-  <p class="small mute">Gardez Départ ouvert à l'écran : un site web ne peut pas suivre le GPS quand le téléphone est verrouillé ou l'appli en arrière-plan. Montres et capteurs : pas encore connectés.</p>`;
+  <p class="small mute">Gardez Départ ouvert à l'écran : un site web ne peut pas suivre le GPS quand le téléphone est verrouillé ou l'appli en arrière-plan. Montres et capteurs : pas encore connectés.${TRACES_URL && traceShareOn() ? ' Ta trace est partagée anonymement (sans pseudo, début et fin masqués) pour aider les collectivités à améliorer les itinéraires ; désactivable dans ton profil.' : ''}</p>`;
 }
 
 /* ---------- le film du défi ---------- */
@@ -1285,6 +1297,8 @@ function profileView() {
     <button class="btn p wide" data-act="profileSave" style="min-height:52px">${p.pseudo ? 'Enregistrer' : 'Commencer'}</button>
   </div>
   <p class="small mute">Votre pseudo, votre texte et vos activités sont publics. Votre âge n'est jamais affiché.</p>
+  ${TRACES_URL ? `<div class="card"><b>Partage anonyme des traces GPS</b><p class="small mute" style="margin:4px 0 10px">Vos sorties suivies en direct sont envoyées sans pseudo ni identifiant, les 300 premiers et derniers mètres supprimés. Elles servent, regroupées avec celles des autres, à aider les collectivités (pistes cyclables, sentiers).</p>
+    <button class="btn sm" data-act="traceShare" aria-pressed="${traceShareOn()}">${traceShareOn() ? '✅ Partage activé : désactiver' : 'Partage désactivé : activer'}</button></div>` : ''}
   ${p.pseudo ? `<div class="card"><b>Effacer mon profil</b><p class="small mute" style="margin:4px 0 10px">Supprime votre pseudo, votre âge et votre texte. Vos parcours publiés restent, affichés « Anonyme » ; supprimez-les d'abord si vous le souhaitez.</p>
     ${view.confirmPf ? '<button class="btn sm" data-act="profileDelYes" style="color:#C0392B;border-color:#C0392B">Confirmer l\'effacement</button> <button class="btn sm" data-act="profileDelNo">Annuler</button>' : '<button class="btn sm" data-act="profileDel">Effacer mon profil</button>'}</div>` : ''}`;
 }
@@ -1431,6 +1445,7 @@ async function act(a, id, el) {
     case 'livePause': livePause(); break;
     case 'liveStop': liveStop(); break;
     case 'liveQuit': liveQuit(); break;
+    case 'traceShare': keepPf(); try { traceShareOn() ? localStorage.setItem('depart-traces-off', '1') : localStorage.removeItem('depart-traces-off'); } catch (e) {} view.redraw = true; render(); break;
     case 'liveMute': live && (live.mute = !live.mute, live.mute && liveSpeech.cancel(), render()); break;
     case 'liveMusic': window.open(`https://open.spotify.com/search/${encodeURIComponent('motivation ' + (live ? sportLabel(live.sport) : 'sport'))}/playlists`, '_blank', 'noopener'); break;
     case 'defi': defiOpen(id); break;

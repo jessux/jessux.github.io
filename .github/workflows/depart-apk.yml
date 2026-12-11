@@ -26,7 +26,7 @@ jobs:
           <body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#12161C;color:#ECEAE4;font:16px system-ui;text-align:center;padding:24px">
           <div><h1 style="font-size:32px">Départ<span style="color:#E8501A">.</span></h1><p>Pas de connexion internet.</p><button onclick="location.href='https://jessux.github.io/depart-test/'" style="background:#E8501A;color:#fff;border:0;border-radius:12px;padding:12px 20px;font-size:16px">Réessayer</button></div></body></html>
           HTML
-          node -e "const f='capacitor.config.json',c=require('./'+f);c.server={url:'https://jessux.github.io/depart-test/',errorPath:'offline.html',androidScheme:'https'};require('fs').writeFileSync(f,JSON.stringify(c,null,2))"
+          node -e "const f='capacitor.config.json',c=require('./'+f);c.server={url:'https://jessux.github.io/depart-test/',errorPath:'offline.html',androidScheme:'https'};c.android={adjustMarginsForEdgeToEdge:'force'};require('fs').writeFileSync(f,JSON.stringify(c,null,2))"
           cat capacitor.config.json
           npx cap add android
           cp -r ../depart-app/assets assets
