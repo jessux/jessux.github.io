@@ -13,7 +13,7 @@
    ],
    "track": "49.70187,4.94028;49.72216,4.92947;49.70187,4.94028",
    "distance": 6.2,
-   "elev": 0,
+   "elev": 137,
    "notes": "Balade accessible, idéale pour une sortie d'une heure ou deux. Parcours d'exemple tracé par villes étapes : distance estimée, dénivelé inconnu. Vérifiez l'itinéraire sur Google Maps avant de partir.",
    "waypoints": [
     {
@@ -49,7 +49,7 @@
    ],
    "track": "42.70219,9.45123;42.72338,9.45621;42.70219,9.45123",
    "distance": 6.2,
-   "elev": 0,
+   "elev": 225,
    "notes": "Balade accessible, idéale pour une sortie d'une heure ou deux. Parcours d'exemple tracé par villes étapes : distance estimée, dénivelé inconnu. Vérifiez l'itinéraire sur Google Maps avant de partir.",
    "waypoints": [
     {
@@ -85,7 +85,7 @@
    ],
    "track": "49.00158,2.09694;48.97614,2.03261;49.00158,2.09694",
    "distance": 14.2,
-   "elev": 0,
+   "elev": 241,
    "notes": "Randonnée à la journée ou à la demi-journée, prévoir eau et chaussures adaptées. Parcours d'exemple tracé par villes étapes : distance estimée, dénivelé inconnu. Vérifiez l'itinéraire sur Google Maps avant de partir.",
    "waypoints": [
     {
@@ -121,7 +121,7 @@
    ],
    "track": "48.97775,3.02073;49.01591,3.02788;48.97775,3.02073",
    "distance": 11.1,
-   "elev": 0,
+   "elev": 84,
    "notes": "Randonnée à la journée ou à la demi-journée, prévoir eau et chaussures adaptées. Parcours d'exemple tracé par villes étapes : distance estimée, dénivelé inconnu. Vérifiez l'itinéraire sur Google Maps avant de partir.",
    "waypoints": [
     {
@@ -157,7 +157,7 @@
    ],
    "track": "43.47779,1.35446;43.51482,1.32523;43.47779,1.35446",
    "distance": 12.3,
-   "elev": 0,
+   "elev": 107,
    "notes": "Randonnée à la journée ou à la demi-journée, prévoir eau et chaussures adaptées. Parcours d'exemple tracé par villes étapes : distance estimée, dénivelé inconnu. Vérifiez l'itinéraire sur Google Maps avant de partir.",
    "waypoints": [
     {
@@ -193,7 +193,7 @@
    ],
    "track": "44.36006,2.50505;44.34638,2.55140;44.36006,2.50505",
    "distance": 10.4,
-   "elev": 0,
+   "elev": 313,
    "notes": "Sortie footing entre villages voisins. Parcours d'exemple tracé par villes étapes : distance estimée, dénivelé inconnu. Vérifiez l'itinéraire sur Google Maps avant de partir.",
    "waypoints": [
     {
@@ -229,7 +229,7 @@
    ],
    "track": "43.69386,4.27587;43.71869,4.32298;43.69386,4.27587",
    "distance": 12.2,
-   "elev": 0,
+   "elev": 101,
    "notes": "Sortie footing entre villages voisins. Parcours d'exemple tracé par villes étapes : distance estimée, dénivelé inconnu. Vérifiez l'itinéraire sur Google Maps avant de partir.",
    "waypoints": [
     {
@@ -265,7 +265,7 @@
    ],
    "track": "50.01239,1.49438;50.04606,1.42079;50.01239,1.49438",
    "distance": 16.8,
-   "elev": 0,
+   "elev": 374,
    "notes": "Boucle nature à adapter aux chemins du coin. Parcours d'exemple tracé par villes étapes : distance estimée, dénivelé inconnu. Vérifiez l'itinéraire sur Google Maps avant de partir.",
    "waypoints": [
     {
@@ -302,7 +302,7 @@
    ],
    "track": "44.90145,5.78874;44.96015,5.74409;44.95131,5.71814;44.90145,5.78874",
    "distance": 22.8,
-   "elev": 0,
+   "elev": 523,
    "notes": "Boucle nature à adapter aux chemins du coin. Parcours d'exemple tracé par villes étapes : distance estimée, dénivelé inconnu. Vérifiez l'itinéraire sur Google Maps avant de partir.",
    "waypoints": [
     {
@@ -344,7 +344,7 @@
    ],
    "track": "47.24878,6.01815;47.20690,6.00548;47.10749,6.14306;47.28465,6.12878;47.24878,6.01815",
    "distance": 63.6,
-   "elev": 0,
+   "elev": 863,
    "notes": "Boucle sur petites routes entre villages. Parcours d'exemple tracé par villes étapes : distance estimée, dénivelé inconnu. Vérifiez l'itinéraire sur Google Maps avant de partir.",
    "waypoints": [
     {
@@ -392,7 +392,7 @@
    ],
    "track": "47.35121,-2.17962;47.58099,-2.35652;47.35121,-2.17962",
    "distance": 74.9,
-   "elev": 0,
+   "elev": 278,
    "notes": "Boucle sur petites routes entre villages. Parcours d'exemple tracé par villes étapes : distance estimée, dénivelé inconnu. Vérifiez l'itinéraire sur Google Maps avant de partir.",
    "waypoints": [
     {
@@ -428,7 +428,7 @@
    ],
    "track": "43.67098,-0.99495;43.59292,-0.74714;43.67098,-0.99495",
    "distance": 56.6,
-   "elev": 0,
+   "elev": 176,
    "notes": "Boucle sur petites routes entre villages. Parcours d'exemple tracé par villes étapes : distance estimée, dénivelé inconnu. Vérifiez l'itinéraire sur Google Maps avant de partir.",
    "waypoints": [
     {
@@ -464,7 +464,7 @@
    ],
    "track": "50.95476,2.29378;50.97592,2.49303;50.95476,2.29378",
    "distance": 36.8,
-   "elev": 0,
+   "elev": 66,
    "notes": "Itinéraire mixte, routes calmes et chemins roulants. Parcours d'exemple tracé par villes étapes : distance estimée, dénivelé inconnu. Vérifiez l'itinéraire sur Google Maps avant de partir.",
    "waypoints": [
     {
@@ -500,7 +500,7 @@
    ],
    "track": "44.47825,1.28675;44.48000,0.98381;44.47825,1.28675",
    "distance": 62.5,
-   "elev": 0,
+   "elev": 786,
    "notes": "Itinéraire mixte, routes calmes et chemins roulants. Parcours d'exemple tracé par villes étapes : distance estimée, dénivelé inconnu. Vérifiez l'itinéraire sur Google Maps avant de partir.",
    "waypoints": [
     {
@@ -536,7 +536,7 @@
    ],
    "track": "48.84990,7.62934;48.87284,7.47980;48.85000,7.53333;48.84990,7.62934",
    "distance": 29.8,
-   "elev": 0,
+   "elev": 158,
    "notes": "Boucle à compléter par les chemins et singles du secteur. Parcours d'exemple tracé par villes étapes : distance estimée, dénivelé inconnu. Vérifiez l'itinéraire sur Google Maps avant de partir.",
    "waypoints": [
     {
@@ -578,7 +578,7 @@
    ],
    "track": "43.29080,5.86284;43.33333,5.71667;43.29080,5.86284",
    "distance": 33.1,
-   "elev": 0,
+   "elev": 1229,
    "notes": "Boucle à compléter par les chemins et singles du secteur. Parcours d'exemple tracé par villes étapes : distance estimée, dénivelé inconnu. Vérifiez l'itinéraire sur Google Maps avant de partir.",
    "waypoints": [
     {
@@ -614,7 +614,7 @@
    ],
    "track": "50.57029,2.66629;50.58212,2.70710;50.57029,2.66629",
    "distance": 8.2,
-   "elev": 0,
+   "elev": 1,
    "notes": "Petite boucle d'entraînement, à faire en mode cyclo-cross sur les chemins. Parcours d'exemple tracé par villes étapes : distance estimée, dénivelé inconnu. Vérifiez l'itinéraire sur Google Maps avant de partir.",
    "waypoints": [
     {
@@ -651,7 +651,7 @@
    ],
    "track": "48.80575,2.42040;48.82209,2.41217;48.80575,2.42040",
    "distance": 5.0,
-   "elev": 0,
+   "elev": 58,
    "notes": "Balade accessible, idéale pour une sortie d'une heure ou deux. Parcours d'exemple tracé par villes étapes : distance estimée, dénivelé inconnu. Vérifiez l'itinéraire sur Google Maps avant de partir.",
    "waypoints": [
     {
@@ -687,7 +687,7 @@
    ],
    "track": "50.06361,1.64694;50.05982,1.60465;50.06361,1.64694",
    "distance": 7.9,
-   "elev": 0,
+   "elev": 5,
    "notes": "Sortie footing entre villages voisins. Parcours d'exemple tracé par villes étapes : distance estimée, dénivelé inconnu. Vérifiez l'itinéraire sur Google Maps avant de partir.",
    "waypoints": [
     {
@@ -723,7 +723,7 @@
    ],
    "track": "49.26308,-0.28972;49.39406,0.20760;49.26308,-0.28972",
    "distance": 101.1,
-   "elev": 0,
+   "elev": 556,
    "notes": "Boucle sur petites routes entre villages. Parcours d'exemple tracé par villes étapes : distance estimée, dénivelé inconnu. Vérifiez l'itinéraire sur Google Maps avant de partir.",
    "waypoints": [
     {

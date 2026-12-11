@@ -20,11 +20,14 @@
     }
   };
   const seeded = (async () => {
-    if (store.__seeded) return;
+    const V = 2; // 2 : D+ ajouté aux exemples
+    if ((store.__seeded || 0) >= V) return;
     try {
-      const ex = await (await fetch('exemples.json')).json();
-      for (const [k, v] of Object.entries(ex)) if (k.includes('/')) store[k] = v; else for (const [id, d] of Object.entries(v)) store[k + '/' + id] = d;
-      store.__seeded = 1; persist();
+      const ex = await (await fetch('exemples.json')).json(), first = !store.__seeded;
+      // déjà installé : on ne recopie pas les exemples (ils ont pu être modifiés ou retirés), on complète seulement le D+ manquant
+      const put = (k, d) => { if (first) store[k] = d; else if (store[k] && !store[k].elev && d.elev) store[k].elev = d.elev; };
+      for (const [k, v] of Object.entries(ex)) if (k.includes('/')) put(k, v); else for (const [id, d] of Object.entries(v)) put(k + '/' + id, d);
+      store.__seeded = V; persist();
     } catch (e) {}
   })();
 
