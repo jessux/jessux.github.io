@@ -137,6 +137,12 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
 .fact b{display:block;font:700 22px/1.2 'Space Grotesk',sans-serif;margin:4px 0 2px}
 .fact p{margin:0;font-size:14px;color:var(--mute)}
 /* parcours par activité : une tuile par activité (emoji, nombre, nom), les vides en dernier */
+/* camembert des niveaux */
+.lvpie{display:flex;gap:18px;align-items:center;flex-wrap:wrap;--lv0:light-dark(#A7ADB5,#A7ADB5);--lv1:light-dark(#2E8B57,#3FA36C);--lv2:light-dark(#1F5FA8,#4A86D6);--lv3:light-dark(#E8501A,#F06A35);--lv4:light-dark(#7B2FBE,#9B5BD6)}
+.lvpie .ring{position:relative;width:140px;height:140px;flex:none;margin:0 auto}.lvpie svg{width:100%;height:100%;display:block}
+.lvpie .c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}.lvpie .c b{font:700 28px/1 'Space Grotesk',sans-serif}.lvpie .c span{font-size:12px;color:var(--mute)}
+.lvpie ul{list-style:none;margin:0 auto;padding:0;flex:1;min-width:190px;max-width:320px}.lvpie li{display:grid;grid-template-columns:12px 1fr auto 3.2em;gap:8px;align-items:center;padding:5px 0;font-size:14px}
+.lvpie li i{width:12px;height:12px;border-radius:4px}.lvpie li b{font-variant-numeric:tabular-nums}.lvpie li small{color:var(--mute);text-align:right;font-variant-numeric:tabular-nums}.lvpie li.z{color:var(--mute)}.lvpie li.z i{opacity:.4}
 .spt{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .spt>*{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:12px;align-items:center;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;color:var(--ink);font:inherit;min-width:0}
 .spt button{cursor:pointer}.spt button:active{transform:scale(.98)}
@@ -1188,6 +1194,15 @@ function checkNewBadges() {
 function celebrate(msg) { const c = $('#confetti'); toast(msg); if (!c || matchMedia('(prefers-reduced-motion: reduce)').matches) return; c.innerHTML = Array.from({ length: 28 }, (_, i) => `<i style="left:${(i * 37) % 100}%;background:${['#E8501A', '#FFD27A', '#2E8B57', '#1F5FA8', '#7B2FBE'][i % 5]};animation-delay:${(i % 7) * 60}ms"></i>`).join(''); clearTimeout(celebrate.h); celebrate.h = setTimeout(() => c.innerHTML = '', 1800); }
 
 /* ---------- chiffres de la communauté ---------- */
+// camembert des niveaux (un niveau par membre, donc des parts qui font 100 %) ; couleurs validées clair/sombre, gris = niveau de départ neutre
+function levelPie(U) {
+  const tot = U.length, rows = LEVELS.map(l => ({ l, n: U.filter(u => levelOf(u).k === l.k).length })), nz = rows.filter(r => r.n).length, gap = nz > 1 ? 1.2 : 0;
+  const pct = n => tot ? Math.round(n / tot * 100) : 0; let acc = 0;
+  const segs = rows.filter(r => r.n).map(r => { const p = r.n / tot * 100, d = Math.max(p - gap, .6);
+    const c = `<circle r="15" cx="18" cy="18" pathLength="100" fill="none" stroke="var(--lv${r.l.k})" stroke-width="5.5" stroke-dasharray="${d} ${100 - d}" stroke-dashoffset="${-acc}" transform="rotate(-90 18 18)"><title>${esc(r.l.n)} : ${nf(r.n)} (${pct(r.n)} %)</title></circle>`; acc += p; return c; }).join('');
+  return `<div class="card lvpie"><div class="ring"><svg viewBox="0 0 36 36" role="img" aria-label="Répartition des ${nf(tot)} membres par niveau"><circle r="15" cx="18" cy="18" pathLength="100" fill="none" stroke="var(--soft)" stroke-width="5.5"/>${segs}</svg><div class="c"><b>${nf(tot)}</b><span>membre${tot > 1 ? 's' : ''}</span></div></div>
+    <ul>${rows.map(r => `<li${r.n ? '' : ' class="z"'}><i style="background:var(--lv${r.l.k})"></i><span>${r.l.e} ${esc(r.l.n)}</span><b>${nf(r.n)}</b><small>${pct(r.n)} %</small></li>`).join('')}</ul></div>`;
+}
 function communityView() {
   // tous les parcours : ceux des membres + tous les itinéraires OSM de France (totaux de osm/index.json, seuls ceux autour du lieu sont chargés)
   const RC = routes.filter(r => r.createdBy !== 'osm');
@@ -1205,7 +1220,7 @@ function communityView() {
   <div class="spt">${rows.map(r => r.n ? `<button data-act="statSport" data-id="${r.k}"><span class="e" aria-hidden="true">${SP_E[r.k]}</span><b>${nf(r.n)}</b><span class="l">${esc(r.label)}</span></button>` : `<div class="off"><span class="e" aria-hidden="true">${SP_E[r.k]}</span><b>Bientôt</b><span class="l">${esc(r.label)}</span></div>`).join('')}</div>
   <p class="small mute" style="margin:8px 0 0">Un parcours peut compter dans plusieurs activités. Touchez une activité pour voir ses parcours.</p>
   <div class="sec">Classement du mois</div>${leaderboard()}
-  <div class="sec">Niveaux des membres</div><div class="card">${bars(LEVELS.map(l => ({ label: l.e + ' ' + l.n, n: U.filter(u => levelOf(u).k === l.k).length })), r => r.n, r => r.n ? nf(r.n) : '—')}</div>
+  <div class="sec">Niveaux des membres</div>${levelPie(U)}
   ${pointsHelp()}`;
 }
 
