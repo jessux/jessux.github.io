@@ -1621,6 +1621,12 @@ app.addEventListener('change', e => {
 });
 // ponytail: bouton retour du téléphone / navigateur = back() ; les « Annuler » internes ne dépilent pas l'historique du navigateur (au pire un retour de plus tombe sur l'accueil)
 addEventListener('popstate', () => act('back'));
+// bouton retour d'Android (MainActivity l'appelle) : true = géré ici, false = on laisse l'appli se fermer
+window.departBack = () => {
+  if (view.name === 'live' && live && !live.done) { toast('Sortie en cours : touche « Terminer » pour l\'arrêter'); return true; }
+  if (view.name === 'list' && !hist.length) return false;
+  act('back'); return true;
+};
 $('#homeBtn').addEventListener('click', () => act('home'));
 $('#exBtn').addEventListener('click', () => act('lib'));
 $('#newBtn').addEventListener('click', () => act('newRoute'));
