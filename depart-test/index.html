@@ -28,7 +28,7 @@ button{cursor:pointer}
 <link rel="icon" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="theme-color" content="#12161C">
-<script src="shim.js"></script>
+<script src="shim.js?v=3"></script>
 </head>
 <body>
 <style>
@@ -939,9 +939,10 @@ function livePos(p) {
   if (!live || live.paused) return;
   const c = p.coords; if (c.accuracy > 40) return;
   const pt = [c.latitude, c.longitude], now = p.timestamp || Date.now();
+  liveDot(pt);
   if (!live.fix) { live.fix = true; coach('GPS trouvé ! Le chrono tourne, je te parle à chaque kilomètre.'); }
   if (live.last) { const d = hav(live.last.pt, pt), dt = (now - live.last.at) / 1000; if (d < 0.004) return; if (dt > 0 && d / dt * 3600 > (isBike(live.sport) ? 90 : 35)) return; live.km += d; }
-  live.last = { pt, at: now }; live.pts.push([+pt[0].toFixed(5), +pt[1].toFixed(5)]); liveKm();
+  live.last = { pt, at: now }; live.pts.push([+pt[0].toFixed(5), +pt[1].toFixed(5)]); if (live.trail) live.trail.addLatLng(pt); liveKm();
 }
 function liveKm() {
   const k = Math.floor(live.km); if (k < 1 || live.kmMarks.length >= k) return;
@@ -982,6 +983,43 @@ function shareTrace(L, km, ms) {
   fetch(TRACES_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sport: normSport(L.sport), heure: new Date(L.t0).toISOString(), km, sec: Math.round(ms / 1000), pts }) }).catch(() => {});
 }
 function liveQuit() { const id = live && live.rid; liveEnd(); live = null; liveSpeech.cancel(); if (id) go({ name: 'rv', id }, false); else go({ name: 'list' }, false); }
+/* ---------- carte de la sortie : ma position en direct sur le tracé ---------- */
+// créée une fois puis replacée à chaque rendu (render() réécrit tout l'écran, la carte Leaflet survit au déplacement)
+function liveLine() {
+  const rt = routes.find(r => r.id === live.rid); if (!rt) return [];
+  if (!rt.estimated) return decode(rt.track).map(p => [p[0], p[1]]);
+  const g = geoCache[rt.id + (rt.updatedAt || '')], wp = (rt.waypoints || []).map(w => [w.la, w.lo]);
+  return g && g.line ? g.line : rt.loop && wp.length ? [...wp, wp[0]] : wp;
+}
+function liveMap() {
+  const slot = $('#lvMapSlot'); if (!slot || !live || !window.L) return;
+  if (live.mapEl) { slot.appendChild(live.mapEl); live.map.invalidateSize(); return; }
+  const el = document.createElement('div'); el.className = 'map real'; el.style.height = '300px'; slot.appendChild(el);
+  const m = L.map(el, { zoomControl: false });
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© les contributeurs d\'OpenStreetMap</a>' }).addTo(m);
+  live.line = liveLine();
+  if (live.line.length > 1) { const pl = L.polyline(live.line, { color: '#E8501A', weight: 6, opacity: .75 }).addTo(m); m.fitBounds(pl.getBounds(), { padding: [20, 20] }); }
+  else m.setView(live.line[0] || [46.6, 2.4], live.line.length ? 15 : 5);
+  live.trail = L.polyline(live.pts, { color: '#1E6FD9', weight: 4 }).addTo(m);
+  live.dot = L.circleMarker([0, 0], { radius: 9, color: '#fff', weight: 3, fillColor: '#1E6FD9', fillOpacity: 1 });
+  live.follow = true; m.on('dragstart', () => { live.follow = false; });  // on regarde ailleurs : on arrête de recentrer
+  live.map = m; live.mapEl = el;
+}
+// écart au tracé en mètres : distance au segment le plus proche (projection locale, suffisante à cette échelle)
+function offTrack(pt, line) {
+  if (!line || line.length < 2) return null;
+  const k = Math.cos(pt[0] * Math.PI / 180), X = p => [(p[1] - pt[1]) * k * 111320, (p[0] - pt[0]) * 111320];
+  let best = Infinity;
+  for (let i = 1; i < line.length; i++) { const [ax, ay] = X(line[i - 1]), [bx, by] = X(line[i]), dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;
+    const t = L2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L2)) : 0; best = Math.min(best, Math.hypot(ax + t * dx, ay + t * dy)); }
+  return best;
+}
+const liveOffTxt = () => !live || live.off == null ? '' : live.off < 40 ? '✅ Sur le tracé' : `⚠️ À ${live.off < 1000 ? Math.round(live.off / 10) * 10 + ' m' : nf(live.off / 1000, 1) + ' km'} du tracé`;
+function liveDot(pt) {
+  if (!live.map) return; live.dot.setLatLng(pt).addTo(live.map);
+  if (live.follow) { if (!live.zoomed) { live.zoomed = true; live.map.setView(pt, Math.max(live.map.getZoom(), 16)); } else live.map.panTo(pt); }  // 1er point : zoom rue par rue
+  live.off = offTrack(pt, live.line); const e = $('#lvOff'); if (e) e.textContent = liveOffTxt();
+}
 function liveView() {
   if (!live) return '<div class="card empty">Aucune sortie en cours.</div>';
   if (live.done) return `<div class="hero" style="text-align:center"><div class="mute small">${esc(live.name)}</div><div class="big">${nf(live.done.km, 1)} km</div><div style="font-size:18px;margin-top:6px">en ${clock(live.done.ms)} · ${paceTxt(live.done.km, live.done.ms)}</div></div>
@@ -994,6 +1032,8 @@ function liveView() {
     <div class="big" id="lvTime">${clock(ms)}</div>
     <div class="kpis"><div><b><i id="lvKm" style="font-style:normal">${nf(live.km, 2)}</i> km</b><span>${live.target ? 'sur ' + km(live.target) : 'parcourus'}</span></div><div><b id="lvPace">${paceTxt(live.km, ms)}</b><span>${isBike(live.sport) ? 'vitesse moyenne' : 'allure moyenne'}</span></div></div>
     ${live.target ? '<div class="lvbar" style="--lc:var(--acc);background:#2A3038"><i id="lvBar" style="width:0"></i></div>' : ''}</div>
+  <div id="lvMapSlot" style="margin-top:12px"></div>
+  <div class="row" style="margin:6px 0 0"><span class="small" id="lvOff">${liveOffTxt()}</span><button class="btn sm" data-act="liveCenter">📍 Me suivre</button></div>
   <div id="lvLog">${liveLog()}</div>
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0"><button class="btn" data-act="livePause" style="min-height:56px">${live.paused ? '▶ Reprendre' : '⏸ Pause'}</button><button class="btn" data-act="liveMusic" style="min-height:56px">🎵 Musique</button></div>
   <button class="btn p wide" data-act="liveStop" style="min-height:60px;font-size:18px">🏁 Terminer</button>
@@ -1172,7 +1212,7 @@ function listView() {
   // ponytail: rayon fixe de 30 km autour du lieu choisi ; sans lieu, pas de « Populaires » (ça sortait des parcours à l'autre bout du pays)
   const pop = here ? R.filter(r => (distTo(r) ?? 1e9) < 30).sort((a, b) => score(b) - score(a)).slice(0, 10) : [];
   if (pop.length) h += `<div class="sec">Populaires autour ${/^[aeiouyàâéèêîôûh]/i.test(here.label) ? 'd\'' : 'de '}${esc(here.label)}</div>` + tileRow(pop);
-  const fresh = [...R].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 10);
+  const fresh = R.filter(r => r.createdBy !== 'osm').sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 10);  // OSM : import sans date, pas une nouveauté
   if (fresh.length) h += `<div class="sec">Nouveautés</div>` + tileRow(fresh);
   const off = R.filter(offOf).sort((a, b) => (offOf(a).date || '9') .localeCompare(offOf(b).date || '9')).slice(0, 10);
   if (off.length) h += `<div class="sec">Parcours officiels · reconnaître avant la course</div>` + tileRow(off);
@@ -1211,9 +1251,9 @@ function routeRateBlock(rt) {
 }
 // sources à citer (licences ODbL, Etalab, CC BY) : tracé OSM et origine du D+
 function srcLine(rt) {
-  const osm = rt.createdBy === 'osm', om = !osm && (!rt.elev || rt.createdBy === 'depart-exemples');
-  if (!osm && !om) return '';
-  return `<p class="small mute" style="margin:6px 0 0">${osm ? `Tracé © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">les contributeurs d'OpenStreetMap</a> (ODbL) · D+ calculé avec les altitudes de l'IGN` : `D+ calculé avec les altitudes d'<a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0)`}</p>`;
+  const osm = rt.createdBy === 'osm', ign = osm || !rt.elev;
+  if (!ign) return '';
+  return `<p class="small mute" style="margin:6px 0 0">${osm ? `Tracé © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">les contributeurs d'OpenStreetMap</a> (ODbL) · ` : ''}D+ calculé avec les altitudes de l'IGN</p>`;
 }
 function routeView(rt) {
   const pts = decode(rt.track), l = locOf(rt), d = distTo(rt), au = authorOf(rt), lk = likesOf(rt.id).length, myDone = me ? doneList(me).filter(x => x.routeId === rt.id) : [];
@@ -1253,17 +1293,17 @@ async function geoPrefetch() {
   for (const r of routes.filter(r => r.estimated && !((r.id + (r.updatedAt || '')) in geoCache)).slice(0, 40)) { const g = await roadGeom(r); if (g) n++; await new Promise(z => setTimeout(z, 250)); }
   geoBusy = false; if (n && !['route', 'build', 'profile', 'bip', 'live'].includes(view.name)) { app.dataset.v = ''; render(); }
 }
-// D+ des parcours sans dénivelé saisi : altitudes Open-Meteo (modèle de terrain ~90 m, gratuit, sans clé), gardé dans geoCache
-const elevOf = r => r.elev || geoCache['e:' + r.id + (r.updatedAt || '')] || 0;
+// D+ des parcours sans dénivelé saisi : altitudes IGN (RGE ALTI, Géoplateforme : gratuit, sans clé, usage commercial permis), gardé dans geoCache
+const elevOf = r => r.elev || geoCache['i:' + r.id + (r.updatedAt || '')] || 0;
 async function calcElev(rt, line) {
-  const key = 'e:' + rt.id + (rt.updatedAt || ''); if (elevOf(rt) || !line || line.length < 2) return elevOf(rt);
-  // ponytail: 100 points max = 1 seul appel (Open-Meteo limite les appels par minute) ; sous-estime un peu les petites bosses sur les longs parcours
-  const step = Math.ceil(line.length / 100), P = line.filter((_, i, a) => i % step === 0 || i === a.length - 1).slice(0, 100);
+  const key = 'i:' + rt.id + (rt.updatedAt || ''); if (elevOf(rt) || !line || line.length < 2) return elevOf(rt);
+  const step = Math.ceil(line.length / 600), P = line.filter((_, i, a) => i % step === 0 || i === a.length - 1);
   try {
-    const z = (await (await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${P.map(p => p[0]).join(',')}&longitude=${P.map(p => p[1]).join(',')}`)).json()).elevation;
-    if (!z || z.length !== P.length || z.some(v => typeof v !== 'number')) return 0;
+    const z = (await (await fetch('https://data.geopf.fr/altimetrie/1.0/calcul/alti/rest/elevation.json', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ lon: P.map(p => p[1].toFixed(5)).join('|'), lat: P.map(p => p[0].toFixed(5)).join('|'), resource: 'ign_rge_alti_wld', zonly: 'true' }) })).json()).elevations;
+    const Z = (z || []).filter(v => typeof v === 'number' && v > -1000); if (Z.length < 2) return 0;
     // ponytail: on ne compte une montée qu'au-delà de 5 m, pour ne pas additionner le bruit du modèle de terrain
-    let up = 0, b = z[0]; for (const v of z) { if (v < b) b = v; else if (v - b >= 5) { up += v - b; b = v; } }
+    let up = 0, b = Z[0]; for (const v of Z) { if (v < b) b = v; else if (v - b >= 5) { up += v - b; b = v; } }
     geoCache[key] = Math.round(up) || 1; geoSave(); return geoCache[key];
   } catch (e) { return 0; }
 }
@@ -1420,6 +1460,7 @@ function render() {
   else { app.innerHTML = view.name === 'community' ? communityView() : view.name === 'lib' ? libView() : view.name === 'stats' ? statsView() : view.name === 'share' ? shareView() : view.name === 'live' ? liveView() : listView(); if (view.name === 'lib' && exTab === 'map') bindMap(); }
   app.dataset.v = view.name + (view.id || '');
   if (view.name === 'rv') drawMap();
+  if (view.name === 'live' && live && !live.done) liveMap();
   checkNewBadges();
   const card = view.name === 'list' && $('.bipcard'), fab = $('#bipBtn');
   if (render.io) { render.io.disconnect(); render.io = null; } fab.classList.remove('off');
@@ -1472,6 +1513,7 @@ async function act(a, id, el) {
   if (GATED.includes(a) && me && !hasProfile()) { go({ name: 'profile' }); toast('Choisissez d\'abord un pseudo'); return; }
   if (GATED.includes(a) && !me) { toast('Connectez-vous pour participer'); return; }
   switch (a) {
+    case 'liveCenter': if (live && live.map) { live.follow = true; if (live.last) live.map.panTo(live.last.pt); else if (live.dot.getLatLng().lat) live.map.panTo(live.dot.getLatLng()); } break;
     case 'home': draft = null; hist = []; go({ name: 'list' }, false); break;
     case 'back': draft = null; back(); break;
     case 'formCancel': draft = null; back(); break;

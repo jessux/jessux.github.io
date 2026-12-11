@@ -19,16 +19,11 @@
       };
     }
   };
+  // ponytail: plus de parcours d'exemple (remplacés par les itinéraires OpenStreetMap) ; on retire ceux déjà installés
   const seeded = (async () => {
-    const V = 2; // 2 : D+ ajouté aux exemples
-    if ((store.__seeded || 0) >= V) return;
-    try {
-      const ex = await (await fetch('exemples.json')).json(), first = !store.__seeded;
-      // déjà installé : on ne recopie pas les exemples (ils ont pu être modifiés ou retirés), on complète seulement le D+ manquant
-      const put = (k, d) => { if (first) store[k] = d; else if (store[k] && !store[k].elev && d.elev) store[k].elev = d.elev; };
-      for (const [k, v] of Object.entries(ex)) if (k.includes('/')) put(k, v); else for (const [id, d] of Object.entries(v)) put(k + '/' + id, d);
-      store.__seeded = V; persist();
-    } catch (e) {}
+    if ((store.__seeded || 0) >= 3) return;
+    for (const k of Object.keys(store)) if (k === 'profiles/depart-exemples' || (k.startsWith('routes/') && store[k] && store[k].createdBy === 'depart-exemples')) delete store[k];
+    store.__seeded = 3; persist(); notify();
   })();
 
   try { const a = new URLSearchParams(location.search).get('admin'); if (a === '1') localStorage.setItem('depart-admin', '1'); if (a === '0') localStorage.removeItem('depart-admin'); } catch (e) {}
