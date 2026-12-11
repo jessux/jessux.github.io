@@ -14,7 +14,8 @@ const tooMany = (ip, k = '', max = 30) => { const n = (hits.get(k + ip) || 0) + 
 
 // Bip bip : relaie la conversation vers OpenRouter (la clé reste ici). Les outils tournent dans le téléphone ;
 // rien n'est stocké ni journalisé. ponytail: 60 questions/h/IP en mémoire, à revoir si l'appli grossit.
-const OR_KEY = process.env.OPENROUTER_API_KEY, OR_MODEL = process.env.BIP_MODEL || 'openrouter/free';
+// Modèle fixe : le routeur openrouter/free tombe parfois sur un modèle qui ne répond pas (> 45 s). Si celui-ci disparaît, changer BIP_MODEL.
+const OR_KEY = process.env.OPENROUTER_API_KEY, OR_MODEL = process.env.BIP_MODEL || 'meta/muse-ember-1.1:free';
 async function bip(req, res) {
   if (!OR_KEY) return send(res, 503, { erreur: 'ia non configurée' });
   if (tooMany(req.headers['x-forwarded-for'] || req.socket.remoteAddress, 'bip:', 60)) return send(res, 429, { erreur: 'trop de requêtes' });
@@ -23,7 +24,7 @@ async function bip(req, res) {
   let b; try { b = JSON.parse(raw); } catch { return send(res, 400, { erreur: 'json invalide' }); }
   if (!Array.isArray(b.messages) || !b.messages.length || b.messages.length > 40 || (b.tools && (!Array.isArray(b.tools) || b.tools.length > 8))) return send(res, 400, { erreur: 'requête invalide' });
   try {
-    const r = await fetch('https://openrouter.ai/api/v1/chat/completions', { method: 'POST', signal: AbortSignal.timeout(60e3),
+    const r = await fetch('https://openrouter.ai/api/v1/chat/completions', { method: 'POST', signal: AbortSignal.timeout(30e3),
       headers: { Authorization: 'Bearer ' + OR_KEY, 'Content-Type': 'application/json', 'X-Title': 'Depart' },
       body: JSON.stringify({ model: OR_MODEL, messages: b.messages, tools: b.tools, max_tokens: 1200 }) });
     const j = await r.json().catch(() => ({}));
