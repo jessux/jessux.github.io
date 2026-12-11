@@ -234,6 +234,7 @@ const traceChoice = () => { try { return localStorage.getItem('depart-traces'); 
 const traceSet = v => { try { localStorage.setItem('depart-traces', v); } catch (e) {} };
 
 let db = null, user = null, dl = null, me = null, admin = false, canWrite = null;
+let osmRoutes = [], osmDone = new Set();
 let routes = [], likes = [], ratings = [], follows = [], dones = [], reports = [], pseudos = {}, loaded = { routes: false, profiles: false };
 let view = { name: 'list' }, draft = null, busy = false;
 let towns = null, townsLoading = null;
@@ -1377,6 +1378,7 @@ function townResults() {
 let hist = [];
 function render() {
   try { localStorage.setItem('depart.here', JSON.stringify(here)); } catch (e) {}
+  if (here) osmLoad();
   // menus toujours en haut et toujours les mêmes : la page en cours est surlignée au lieu d'être masquée
   $('#homeBtn').hidden = $('#exBtn').hidden = false;
   $('#newBtn').hidden = !me;
@@ -1562,10 +1564,21 @@ $('#meBtn').addEventListener('click', () => { if (hasProfile()) act('openUser', 
 /* ---------- lien partagé (#p=CODE ou #r=ID) ---------- */
 let deep = null;
 try { const s = (location.hash || '') + '&' + (location.search || '').replace(/^\?/, ''); const p = s.match(/[#&?]p=([A-Za-z0-9]{6})/), r = s.match(/[#&?]r=([\w-]+)/); deep = p ? { p: p[1].toUpperCase() } : r ? { r: r[1] } : null; } catch (e) {}
+/* ---------- itinéraires balisés OpenStreetMap, par zone (fichiers statiques osm/*.json) ---------- */
+// ponytail: liste de zones en dur ; passer à un index.json quand il y aura beaucoup de régions
+const OSM_ZONES = [['montpellier', 43.40, 3.55, 43.85, 4.20]];
+async function osmLoad(all) {
+  for (const [z, s, w, n, e] of OSM_ZONES) {
+    if (osmDone.has(z) || !(all || (here && here.la > s - .15 && here.la < n + .15 && here.lo > w - .2 && here.lo < e + .2))) continue;
+    osmDone.add(z);
+    try { const d = await (await fetch('osm/' + z + '.json')).json(), add = Object.entries(d.routes).map(([id, r]) => ({ id, ...r }));
+      osmRoutes = osmRoutes.concat(add); routes = routes.concat(add); app.dataset.v = ''; render(); tryDeep(); } catch (e) { osmDone.delete(z); }
+  }
+}
 function tryDeep() {
   if (!deep) return;
   if (deep.p && loaded.profiles) { const u = uidByCode(deep.p); deep = null; if (u) go({ name: 'user', id: u }); }
-  else if (deep.r && loaded.routes) { const id = deep.r; deep = null; if (routes.some(x => x.id === id)) go({ name: 'rv', id }); }
+  else if (deep.r && loaded.routes) { const id = deep.r; if (/^osm/.test(id) && !routes.some(x => x.id === id) && osmDone.size < OSM_ZONES.length) { osmLoad(true); return; } deep = null; if (routes.some(x => x.id === id)) go({ name: 'rv', id }); }
 }
 
 /* ---------- démarrage ---------- */
@@ -1581,8 +1594,8 @@ function tryDeep() {
   try { admin = user ? (await user.canEdit()) === true : false; } catch (e) {}
   try { canWrite = user && user.can ? await user.can('data.write') : null; } catch (e) {}
   const fail = () => { clearTimeout(timer); app.innerHTML = '<div class="card empty"><h2 style="font-size:20px">Lecture impossible</h2><p class="mute">Les parcours ne sont pas accessibles avec votre accès actuel.</p></div>'; };
-  db.collection('routes').onSnapshot(s => { clearTimeout(timer); routes = s.docs.map(d => ({ id: d.id, ...d.data() })); loaded.routes = true; render(); tryDeep(); setTimeout(geoPrefetch, 800); }, fail);
-  db.collection('profiles').onSnapshot(s => { const m = {}; s.docs.forEach(d => { m[d.id] = d.data(); }); pseudos = m; loaded.profiles = true; render(); tryDeep(); }, () => {});
+  db.collection('routes').onSnapshot(s => { clearTimeout(timer); routes = s.docs.map(d => ({ id: d.id, ...d.data() })).concat(osmRoutes); loaded.routes = true; render(); tryDeep(); setTimeout(geoPrefetch, 800); }, fail);
+  db.collection('profiles').onSnapshot(s => { const m = {}; s.docs.forEach(d => { m[d.id] = d.data(); }); m.osm = { pseudo: 'OpenStreetMap' }; pseudos = m; loaded.profiles = true; render(); tryDeep(); }, () => {});
   db.collection('ratings').onSnapshot(s => { ratings = s.docs.map(d => d.data()).filter(x => x && x.uid && x.routeId); render(); }, () => {});
   db.collection('likes').onSnapshot(s => { likes = s.docs.map(d => d.data()).filter(l => l && l.routeId && l.uid); render(); }, () => {});
   db.collection('follows').onSnapshot(s => { follows = s.docs.map(d => d.data()).filter(f => f && f.from && f.to); render(); }, () => {});
