@@ -159,6 +159,8 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
 .wrap{padding-bottom:130px}
 [hidden]{display:none!important}
 .chips.cz{gap:6px}.chips.cz .chip{min-height:32px;padding:0 12px;font-size:13px}
+/* téléphone : activités sur une ligne qui défile (fondu à droite pour montrer qu'il y en a d'autres) ; PC : sur plusieurs lignes, sans avoir à glisser */
+@media (max-width:720px){.chips.cz{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent)}.chips.cz::-webkit-scrollbar{display:none}.chips.cz .chip{flex:none;scroll-snap-align:start}}
 .chips.hs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-left:-14px;margin-right:-14px;padding:2px 14px;scroll-snap-type:x proximity}.chips.hs::-webkit-scrollbar{display:none}.chips.hs .chip{flex:none;scroll-snap-align:start}
 .top{padding:12px 0 6px}.brand{font-size:26px}
 .bipcard{padding:12px 14px}.bipcard .ic{width:48px;height:48px;font-size:30px}.bipcard b{font-size:18px!important}
