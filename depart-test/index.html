@@ -903,7 +903,7 @@ async function liveStart(rid) {
   go({ name: 'live' });
   coach(pick([`C'est parti ${prenom} ! Je cherche le GPS… garde l'appli ouverte à l'écran.`, `Bip bip ! En route ${prenom}. Laisse l'écran allumé, je m'occupe du reste.`]));
   live.watch = navigator.geolocation.watchPosition(livePos, e => { if (e.code === 1) { coach('Je n\'ai pas accès à ta position. Autorise la localisation, ou utilise « J\'ai fait ce parcours » à la fin.'); } }, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
-  try { live.wake = await navigator.wakeLock.request('screen'); } catch (e) {}
+  if (!window.__bgGps) try { live.wake = await navigator.wakeLock.request('screen'); } catch (e) {}
   live.tick = setInterval(liveTick, 1000);
   setTimeout(() => live && !live.said.music && (live.said.music = 1, coach('Tu veux de la musique pour te booster ? Touche le bouton 🎵 : je t\'ouvre des playlists motivantes sur Spotify.')), 25000);
 }
@@ -969,7 +969,7 @@ function liveView() {
   <div id="lvLog">${liveLog()}</div>
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0"><button class="btn" data-act="livePause" style="min-height:56px">${live.paused ? '▶ Reprendre' : '⏸ Pause'}</button><button class="btn" data-act="liveMusic" style="min-height:56px">🎵 Musique</button></div>
   <button class="btn p wide" data-act="liveStop" style="min-height:60px;font-size:18px">🏁 Terminer</button>
-  <p class="small mute">Gardez Départ ouvert à l'écran : un site web ne peut pas suivre le GPS quand le téléphone est verrouillé ou l'appli en arrière-plan. Montres et capteurs : pas encore connectés.${TRACES_URL && traceShareOn() ? ' Ta trace est partagée anonymement (sans pseudo, début et fin masqués) ; désactivable dans ton profil.' : ''}</p>
+  <p class="small mute">${window.__bgGps ? 'Vous pouvez verrouiller le téléphone ou changer d\'appli : le suivi continue, une notification « Départ suit votre sortie » le rappelle.' : 'Gardez Départ ouvert à l\'écran : un site web ne peut pas suivre le GPS quand le téléphone est verrouillé ou l\'appli en arrière-plan. Installez l\'appli Android pour un suivi écran éteint.'} Montres et capteurs : pas encore connectés.${TRACES_URL && traceShareOn() ? ' Ta trace est partagée anonymement (sans pseudo, début et fin masqués) ; désactivable dans ton profil.' : ''}</p>
   ${TRACES_URL && !traceChoice() ? `<div class="card"><b>Partager anonymement tes traces ?</b><p class="small mute" style="margin:4px 0 10px">Sans pseudo ni identifiant, les 300 premiers et derniers mètres supprimés. Regroupées avec celles des autres, elles aident les collectivités à améliorer pistes cyclables et sentiers. Modifiable à tout moment dans ton profil.</p>
     <button class="btn sm p" data-act="traceYes">Oui, je partage</button> <button class="btn sm" data-act="traceNo">Non merci</button></div>` : ''}`;
 }

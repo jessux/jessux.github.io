@@ -139,6 +139,39 @@
     window.speechSynthesis = { getVoices: () => [], cancel() { P.TextToSpeech.stop().catch(() => {}); },
       speak(u) { u.onstart && u.onstart(); P.TextToSpeech.speak({ text: u.text, lang: 'fr-FR', rate: 1.0, category: 'playback' }).then(() => u.onend && u.onend(), () => u.onerror && u.onerror()); } };
   }
+  /* Micro : la WebView Android n'a pas de reconnaissance vocale qui marche, on passe par le plugin natif */
+  function makeNativeDictation() {
+    const S = P.SpeechRecognition; let cb = {}, last = '', subs = [], ended = true, guard = null;
+    const finish = () => { if (ended) return; ended = true; clearTimeout(guard); if (last) cb.f && cb.f({ text: last }); last = ''; subs.forEach(h => h.remove && h.remove()); subs = []; cb.s && cb.s({ state: 'idle', reason: 'stopped' }); };
+    return {
+      async start() {
+        const a = await S.available().catch(() => ({ available: false })); if (!a.available) throw { code: 'error' };
+        let pm = await S.checkPermissions(); if (pm.speechRecognition !== 'granted') pm = await S.requestPermissions();
+        if (pm.speechRecognition !== 'granted') throw { code: 'not_granted' };
+        last = ''; ended = false;
+        // Android : « stopped » arrive en fin de parole, puis le résultat final en dernier partialResults
+        subs.push(await S.addListener('partialResults', d => { const t = d.matches && d.matches[0]; if (t) { last = t; cb.p && cb.p({ text: t }); } if (guard) finish(); }));
+        subs.push(await S.addListener('listeningState', d => { if (d.status === 'stopped') { clearTimeout(guard); guard = setTimeout(finish, 1500); } }));
+        // ponytail: sans parole ni résultat, le plugin ne prévient pas : on coupe au bout de 12 s
+        guard = setTimeout(finish, 12000);
+        try { await S.start({ language: 'fr-FR', maxResults: 1, partialResults: true, popup: false }); } catch (e) { ended = true; subs.forEach(h => h.remove && h.remove()); subs = []; throw { code: 'error' }; }
+        cb.s && cb.s({ state: 'listening' });
+      },
+      stop() { S.stop().catch(() => {}); clearTimeout(guard); guard = setTimeout(finish, 1500); return Promise.resolve(); },
+      onPartial(f) { cb.p = f; }, onFinal(f) { cb.f = f; }, onState(f) { cb.s = f; }
+    };
+  }
+  /* GPS appli fermée : suivi par un service Android avec notification, à la place de watchPosition */
+  window.__bgGps = !!(P && P.BackgroundGeolocation);
+  if (window.__bgGps) {
+    const BG = P.BackgroundGeolocation, ids = {}; let n = 0;
+    const toPos = l => ({ coords: { latitude: l.latitude, longitude: l.longitude, accuracy: l.accuracy, altitude: l.altitude, speed: l.speed, heading: l.bearing }, timestamp: l.time || Date.now() });
+    navigator.geolocation.watchPosition = (ok, err) => { const k = ++n;
+      ids[k] = BG.addWatcher({ backgroundTitle: 'Départ suit votre sortie', backgroundMessage: 'Touchez pour revenir à l\'appli. Terminez la sortie pour couper le GPS.', requestPermissions: true, stale: false, distanceFilter: 0 },
+        (l, e) => { if (e) return err && err({ code: e.code === 'NOT_AUTHORIZED' ? 1 : 2, message: e.message || '' }); if (l) ok(toPos(l)); });
+      return k; };
+    navigator.geolocation.clearWatch = k => { const w = ids[k]; delete ids[k]; if (w) w.then(id => BG.removeWatcher({ id })).catch(() => {}); };
+  }
   window.__shareFile = async (file, text) => {
     if (!P || !P.Filesystem || !P.Share) return false;
     const data = await new Promise(r => { const f = new FileReader(); f.onload = () => r(String(f.result).split(',')[1]); f.readAsDataURL(file); });
@@ -147,6 +180,6 @@
   };
   downloads.save = (orig => async o => { const b = o.data instanceof Blob ? o.data : new Blob([o.data]); if (await window.__shareFile(new File([b], o.filename), o.filename).catch(() => false)) return; return orig(o); })(downloads.save);
 
-  const services = { db: async () => { await seeded; return db; }, user: async () => user, downloads: async () => downloads, dictation: async () => makeDictation(), tts: async () => makeTts(), sample: async () => localBip };
+  const services = { db: async () => { await seeded; return db; }, user: async () => user, downloads: async () => downloads, dictation: async () => P && P.SpeechRecognition ? makeNativeDictation() : makeDictation(), tts: async () => makeTts(), sample: async () => localBip };
   window.claude = { use: n => services[n] ? services[n]() : Promise.reject(new Error('indisponible')) };
 })();
