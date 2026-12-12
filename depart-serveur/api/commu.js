@@ -3,7 +3,8 @@
 // - un membre = un pseudo, sans e-mail ni téléphone ; sa preuve = un code de 6 mots, dont on ne garde que l'empreinte (scrypt) ;
 // - le serveur ne connaît que le pseudo, la bio, les activités, les badges affichés et les parcours publiés ;
 // - dates arrondies au mois ; le domicile est retiré du tracé par le téléphone avant l'envoi ;
-// - J'aime, abonnements, signalements : seuls les totaux sortent ; « qui » est une empreinte HMAC du membre, jamais son id ;
+// - J'aime, abonnements, signalements, « faits », notes : seuls des totaux (ou des notes sans auteur) sortent ; « qui » est une empreinte HMAC du membre, jamais son id ;
+//   l'historique des sorties (dates, temps) reste sur le téléphone ;
 // - « Tout supprimer » efface tout de suite et pour de bon.
 import crypto from 'node:crypto';
 import { promisify } from 'node:util';
@@ -19,6 +20,8 @@ CREATE TABLE IF NOT EXISTS jaime (route text NOT NULL REFERENCES parcours(id) ON
 CREATE TABLE IF NOT EXISTS suivis (cible text NOT NULL REFERENCES membres(id) ON DELETE CASCADE, qui text NOT NULL, PRIMARY KEY (cible, qui));
 CREATE TABLE IF NOT EXISTS signalements (route text NOT NULL REFERENCES parcours(id) ON DELETE CASCADE, qui text NOT NULL, motif text NOT NULL, PRIMARY KEY (route, qui));
 CREATE TABLE IF NOT EXISTS classes (route text PRIMARY KEY, quand bigint NOT NULL);
+CREATE TABLE IF NOT EXISTS faits (route text NOT NULL, qui text NOT NULL, n integer NOT NULL, PRIMARY KEY (route, qui));
+CREATE TABLE IF NOT EXISTS notes (route text NOT NULL, qui text NOT NULL, diff smallint NOT NULL, beaute smallint NOT NULL, PRIMARY KEY (route, qui));
 ALTER TABLE jaime DROP CONSTRAINT IF EXISTS jaime_route_fkey;  -- J'aime aussi sur les parcours OSM / officiels (fichiers statiques, pas dans parcours)`;
 
 const mois = t => { const d = new Date(t); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1); };
@@ -48,6 +51,10 @@ export function commu({ pool, send, tooMany, ipOf, secret, adminKey }) {
   const fails = new Map(); setInterval(() => fails.clear(), 3600e3).unref();
   const failedTooOften = req => (fails.get(ipOf(req)) || 0) >= 20;
 
+  /** Parcours qui peut recevoir J'aime / faits / notes : un parcours de membre, ou un parcours importé (osm_, off_ : fichiers statiques). */
+  const routeOk = async route => /^(osm|off)_[A-Za-z0-9_-]{4,80}$/.test(route) || !!(await pool.query('SELECT 1 FROM parcours WHERE id = $1', [route])).rowCount;
+  const ATTACHED = ['jaime', 'faits', 'notes'];  // rattachés à un parcours sans clé étrangère : à nettoyer à la main
+
   const profil = p => ({
     bio: String(p.bio || '').trim().slice(0, 160),
     sports: (Array.isArray(p.sports) ? p.sports : []).filter(s => /^[a-z]{2,12}$/.test(s)).slice(0, 10),
@@ -62,14 +69,17 @@ export function commu({ pool, send, tooMany, ipOf, secret, adminKey }) {
   const routes = {
     async '/communaute'(req, b) {
       const me = b.auth ? await who(req, b.auth) : null;
-      const [M, P, N, J, S] = await Promise.all([
+      const [M, P, N, J, S, F, T] = await Promise.all([
         pool.query('SELECT m.id, m.pseudo, m.profil, m.depuis, (SELECT count(*) FROM suivis s WHERE s.cible = m.id)::int AS abonnes FROM membres m'),
         pool.query('SELECT id, doc FROM parcours'), pool.query('SELECT route, count(*)::int AS n FROM jaime GROUP BY route'),
         me ? pool.query('SELECT route FROM jaime WHERE qui = $1', [qui(me)]) : { rows: [] },
-        me ? pool.query('SELECT cible FROM suivis WHERE qui = $1', [qui(me)]) : { rows: [] }]);
+        me ? pool.query('SELECT cible FROM suivis WHERE qui = $1', [qui(me)]) : { rows: [] },
+        pool.query('SELECT route, sum(n)::int AS n FROM faits GROUP BY route'),
+        pool.query('SELECT route, json_agg(json_build_array(diff, beaute)) AS l FROM notes GROUP BY route')]);
       // ponytail: tout d'un bloc ; paginer / filtrer par zone quand il y aura des milliers de parcours de membres
       return { membres: M.rows.map(m => ({ id: m.id, pseudo: m.pseudo, ...m.profil, since: +m.depuis, abonnes: m.abonnes })),
         parcours: P.rows.map(p => ({ id: p.id, ...p.doc })), jaime: Object.fromEntries(N.rows.map(r => [r.route, r.n])),
+        faits: Object.fromEntries(F.rows.map(r => [r.route, r.n])), notes: Object.fromEntries(T.rows.map(r => [r.route, r.l])),
         moi: me ? { id: me, jaime: J.rows.map(r => r.route), suivis: S.rows.map(r => r.cible) } : null };
     },
     async '/membres/inscription'(req, b) {
@@ -103,8 +113,8 @@ export function commu({ pool, send, tooMany, ipOf, secret, adminKey }) {
       const c = await pool.connect();
       try {
         await c.query('BEGIN');
-        for (const t of ['jaime', 'suivis', 'signalements']) await c.query(`DELETE FROM ${t} WHERE qui = $1`, [qui(me)]);
-        await c.query('DELETE FROM jaime WHERE route IN (SELECT id FROM parcours WHERE membre = $1)', [me]);
+        for (const t of ['jaime', 'suivis', 'signalements', 'faits', 'notes']) await c.query(`DELETE FROM ${t} WHERE qui = $1`, [qui(me)]);
+        for (const t of ATTACHED) await c.query(`DELETE FROM ${t} WHERE route IN (SELECT id FROM parcours WHERE membre = $1)`, [me]);
         await c.query('DELETE FROM membres WHERE id = $1', [me]);  // parcours, et ce qui y est attaché, partent en cascade
         await c.query('COMMIT');
       } catch (e) { await c.query('ROLLBACK'); throw e; } finally { c.release(); }
@@ -124,17 +134,32 @@ export function commu({ pool, send, tooMany, ipOf, secret, adminKey }) {
       if (!admin && !me) return [403, 'refusé'];
       const r = await pool.query(admin ? 'DELETE FROM parcours WHERE id = $1' : 'DELETE FROM parcours WHERE id = $1 AND membre = $2', admin ? [String(b.id)] : [String(b.id), me]);
       if (!r.rowCount) return [404, 'introuvable'];
-      await pool.query('DELETE FROM jaime WHERE route = $1', [String(b.id)]); return { ok: true };
+      for (const t of ATTACHED) await pool.query(`DELETE FROM ${t} WHERE route = $1`, [String(b.id)]);
+      return { ok: true };
     },
     async '/jaime'(req, b, me) {
       const route = String(b.route || '');
-      if (b.on && !/^(osm|off)_[A-Za-z0-9_-]{4,80}$/.test(route) && !(await pool.query('SELECT 1 FROM parcours WHERE id = $1', [route])).rowCount) return [404, 'parcours introuvable'];
+      if (b.on && !(await routeOk(route))) return [404, 'parcours introuvable'];
       await pool.query(b.on ? 'INSERT INTO jaime (route, qui) VALUES ($1, $2) ON CONFLICT DO NOTHING' : 'DELETE FROM jaime WHERE route = $1 AND qui = $2', [route, qui(me)]);
       return { ok: true };
     },
     async '/suivre'(req, b, me) {
       if (b.cible === me) return [400, 'soi-même'];
       await pool.query(b.on ? 'INSERT INTO suivis (cible, qui) SELECT id, $2 FROM membres WHERE id = $1 ON CONFLICT DO NOTHING' : 'DELETE FROM suivis WHERE cible = $1 AND qui = $2', [String(b.cible), qui(me)]);
+      return { ok: true };
+    },
+    async '/faits'(req, b, me) {  // une sortie faite (+1) ou retirée (-1) ; seul le total par parcours sort
+      const route = String(b.route || ''), d = b.d === -1 ? -1 : 1;
+      if (d === 1 && !(await routeOk(route))) return [404, 'parcours introuvable'];
+      await pool.query('INSERT INTO faits (route, qui, n) VALUES ($1, $2, greatest($3, 0)) ON CONFLICT (route, qui) DO UPDATE SET n = greatest(faits.n + $3, 0)', [route, qui(me), d]);
+      await pool.query('DELETE FROM faits WHERE n = 0');
+      return { ok: true };
+    },
+    async '/noter'(req, b, me) {  // difficulté et beauté de 0 à 5 ; 0 et 0 = note retirée
+      const route = String(b.route || ''), v = x => Math.max(0, Math.min(5, Math.round(+x) || 0)), diff = v(b.diff), beaute = v(b.beauty);
+      if (!diff && !beaute) { await pool.query('DELETE FROM notes WHERE route = $1 AND qui = $2', [route, qui(me)]); return { ok: true }; }
+      if (!(await routeOk(route))) return [404, 'parcours introuvable'];
+      await pool.query('INSERT INTO notes (route, qui, diff, beaute) VALUES ($1, $2, $3, $4) ON CONFLICT (route, qui) DO UPDATE SET diff = $3, beaute = $4', [route, qui(me), diff, beaute]);
       return { ok: true };
     },
     async '/signaler'(req, b, me) {
@@ -153,7 +178,7 @@ export function commu({ pool, send, tooMany, ipOf, secret, adminKey }) {
       return { ok: true };
     } };
   // routes réservées aux membres : le code est vérifié avant d'entrer
-  const members = new Set(['/membres/profil', '/membres/supprimer', '/parcours/publier', '/jaime', '/suivre', '/signaler']);
+  const members = new Set(['/membres/profil', '/membres/supprimer', '/parcours/publier', '/jaime', '/suivre', '/signaler', '/faits', '/noter']);
 
   return async function handle(req, res) {
     const f = routes[req.url]; if (!f) return false;
