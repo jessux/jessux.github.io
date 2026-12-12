@@ -17,6 +17,8 @@ services:
       ALLOWED_ORIGIN: https://jessux.github.io
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       BIP_MODEL: ${BIP_MODEL:-meta/muse-ember-1.1:free}
+      COMMU_SECRET: ${COMMU_SECRET:?à définir dans .env (openssl rand -hex 32)}
+      ADMIN_KEY: ${ADMIN_KEY:-}
     depends_on: [db]
   caddy:
     image: caddy:2-alpine

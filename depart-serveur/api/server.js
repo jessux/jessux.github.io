@@ -1,6 +1,8 @@
-// Départ – collecte des traces anonymes (POST /traces), relais IA de Bip bip (POST /bip), personnes en ligne (POST /presence), GET /sante.
+// Départ – collecte des traces anonymes (POST /traces), relais IA de Bip bip (POST /bip), personnes en ligne (POST /presence),
+// communauté (commu.js : pseudos, parcours, J'aime, abonnements, signalements), GET /sante.
 import http from 'node:http';
 import pg from 'pg';
+import { commu, MIGRATION } from './commu.js';
 
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 const ORIGIN = process.env.ALLOWED_ORIGIN || '*';
@@ -62,11 +64,16 @@ function valid(t) {
   return t.pts.every(p => Array.isArray(p) && Math.abs(p[0]) <= 90 && Math.abs(p[1]) <= 180);
 }
 
+const ipOf = req => req.headers['x-forwarded-for'] || req.socket.remoteAddress;
+const community = commu({ pool, send, tooMany, ipOf, secret: process.env.COMMU_SECRET, adminKey: process.env.ADMIN_KEY });
+await pool.query(MIGRATION);  // tables de la communauté (schema.sql ne s'applique qu'à la création de la base)
+
 http.createServer(async (req, res) => {
   if (req.method === 'OPTIONS') return send(res, 204);
   if (req.method === 'GET' && req.url === '/sante') return send(res, 200, { ok: true });
   if (req.method === 'POST' && req.url === '/bip') return bip(req, res);
   if (req.method === 'POST' && req.url === '/presence') return presence(req, res);
+  if (req.method === 'POST' && await community(req, res)) return;
   if (req.method !== 'POST' || req.url !== '/traces') return send(res, 404, { erreur: 'introuvable' });
   if (tooMany(req.headers['x-forwarded-for'] || req.socket.remoteAddress)) return send(res, 429, { erreur: 'trop de requêtes' });
   let raw = '', size = 0;

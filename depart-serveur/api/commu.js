@@ -1,0 +1,170 @@
+// Communauté Départ : pseudos, parcours publiés, J'aime, abonnements, signalements.
+// Règles de confidentialité (décidées avec l'utilisateur, ne pas les assouplir sans lui) :
+// - un membre = un pseudo, sans e-mail ni téléphone ; sa preuve = un code de 6 mots, dont on ne garde que l'empreinte (scrypt) ;
+// - le serveur ne connaît que le pseudo, la bio, les activités, les badges affichés et les parcours publiés ;
+// - dates arrondies au mois ; le domicile est retiré du tracé par le téléphone avant l'envoi ;
+// - J'aime, abonnements, signalements : seuls les totaux sortent ; « qui » est une empreinte HMAC du membre, jamais son id ;
+// - « Tout supprimer » efface tout de suite et pour de bon.
+import crypto from 'node:crypto';
+import { promisify } from 'node:util';
+const scrypt = promisify(crypto.scrypt);
+
+export const MIGRATION = `
+CREATE TABLE IF NOT EXISTS membres (
+  id text PRIMARY KEY, pseudo text NOT NULL, cle_pseudo text NOT NULL UNIQUE,
+  empreinte text NOT NULL, sel text NOT NULL, profil jsonb NOT NULL DEFAULT '{}', depuis bigint NOT NULL);
+CREATE TABLE IF NOT EXISTS parcours (
+  id text PRIMARY KEY, membre text NOT NULL REFERENCES membres(id) ON DELETE CASCADE, doc jsonb NOT NULL);
+CREATE TABLE IF NOT EXISTS jaime (route text NOT NULL REFERENCES parcours(id) ON DELETE CASCADE, qui text NOT NULL, PRIMARY KEY (route, qui));
+CREATE TABLE IF NOT EXISTS suivis (cible text NOT NULL REFERENCES membres(id) ON DELETE CASCADE, qui text NOT NULL, PRIMARY KEY (cible, qui));
+CREATE TABLE IF NOT EXISTS signalements (route text NOT NULL REFERENCES parcours(id) ON DELETE CASCADE, qui text NOT NULL, motif text NOT NULL, PRIMARY KEY (route, qui));
+CREATE TABLE IF NOT EXISTS classes (route text PRIMARY KEY, quand bigint NOT NULL);`;
+
+const mois = t => { const d = new Date(t); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1); };
+const plain = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+export const clePseudo = p => plain(p).replace(/[^a-z0-9]/g, '');
+export const normCode = c => { const w = plain(c).split(/[^a-z]+/).filter(Boolean); return w.length === 6 && w.every(x => x.length <= 12) ? w.join(' ') : null; };
+const pseudoOk = p => typeof p === 'string' && /^[\p{L}\p{N} _.'-]{3,20}$/u.test(p.trim()) && clePseudo(p).length >= 3;
+
+export function commu({ pool, send, tooMany, ipOf, secret, adminKey }) {
+  if (!secret) throw new Error('COMMU_SECRET manquant');
+  const qui = id => crypto.createHmac('sha256', secret).update(id).digest('hex').slice(0, 32);
+  const hash = async (code, sel) => (await scrypt(code, sel, 32, { N: 16384, r: 8, p: 1 })).toString('hex');
+  const same = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+  const isAdmin = cle => !!adminKey && typeof cle === 'string' && same(cle, adminKey);
+
+  /** Vérifie {id ou pseudo, code} ; renvoie l'id du membre, ou null. Les échecs sont limités par IP (devinette des 6 mots). */
+  async function who(req, a) {
+    if (!a || typeof a !== 'object') return null;
+    const code = normCode(a.code || ''); if (!code) return null;
+    if (tooMany(ipOf(req), 'auth:', 300)) return null;
+    const { rows } = a.id ? await pool.query('SELECT id, empreinte, sel FROM membres WHERE id = $1', [String(a.id)])
+      : await pool.query('SELECT id, empreinte, sel FROM membres WHERE cle_pseudo = $1', [clePseudo(a.pseudo || '')]);
+    if (rows[0] && same(await hash(code, rows[0].sel), rows[0].empreinte)) return rows[0].id;
+    fails.set(ipOf(req), (fails.get(ipOf(req)) || 0) + 1); return null;
+  }
+  // codes refusés : 20 par IP et par heure, puis on bloque (deviner 6 mots parmi 1166 reste de toute façon hors de portée)
+  const fails = new Map(); setInterval(() => fails.clear(), 3600e3).unref();
+  const failedTooOften = req => (fails.get(ipOf(req)) || 0) >= 20;
+
+  const profil = p => ({
+    bio: String(p.bio || '').trim().slice(0, 160),
+    sports: (Array.isArray(p.sports) ? p.sports : []).filter(s => /^[a-z]{2,12}$/.test(s)).slice(0, 10),
+    vitrine: (Array.isArray(p.vitrine) ? p.vitrine : []).map(String).filter(s => s.length <= 40).slice(0, 3) });
+  function routeDoc(d, id, old) {
+    if (!d || typeof d !== 'object' || Array.isArray(d)) return null;
+    if (typeof d.name !== 'string' || (d.track && typeof d.track !== 'string') || (d.waypoints && !Array.isArray(d.waypoints))) return null;
+    const { createdBy, proposedBy, createdAt, updatedAt, src, ...rest } = d;  // auteur et dates : c'est le serveur qui les fixe
+    return { ...rest, createdBy: id, proposedBy: '', createdAt: old ? old.createdAt : mois(Date.now()), updatedAt: mois(Date.now()) };
+  }
+
+  const routes = {
+    async '/communaute'(req, b) {
+      const me = b.auth ? await who(req, b.auth) : null;
+      const [M, P, J, S] = await Promise.all([
+        pool.query('SELECT m.id, m.pseudo, m.profil, m.depuis, (SELECT count(*) FROM suivis s WHERE s.cible = m.id)::int AS abonnes FROM membres m'),
+        pool.query('SELECT p.id, p.doc, (SELECT count(*) FROM jaime j WHERE j.route = p.id)::int AS jaime FROM parcours p'),
+        me ? pool.query('SELECT route FROM jaime WHERE qui = $1', [qui(me)]) : { rows: [] },
+        me ? pool.query('SELECT cible FROM suivis WHERE qui = $1', [qui(me)]) : { rows: [] }]);
+      // ponytail: tout d'un bloc ; paginer / filtrer par zone quand il y aura des milliers de parcours de membres
+      return { membres: M.rows.map(m => ({ id: m.id, pseudo: m.pseudo, ...m.profil, since: +m.depuis, abonnes: m.abonnes })),
+        parcours: P.rows.map(p => ({ id: p.id, ...p.doc, jaime: p.jaime })),
+        moi: me ? { id: me, jaime: J.rows.map(r => r.route), suivis: S.rows.map(r => r.cible) } : null };
+    },
+    async '/membres/inscription'(req, b) {
+      if (tooMany(ipOf(req), 'inscr:', 10)) return [429, 'trop de requêtes'];
+      const code = normCode(b.code || ''), id = String(b.id || '');
+      if (!/^u[a-z0-9]{6,30}$/.test(id) || !code || !pseudoOk(b.pseudo)) return [400, 'requête invalide'];
+      const sel = crypto.randomBytes(16).toString('hex');
+      try {
+        await pool.query('INSERT INTO membres (id, pseudo, cle_pseudo, empreinte, sel, profil, depuis) VALUES ($1, $2, $3, $4, $5, $6, $7)',
+          [id, b.pseudo.trim(), clePseudo(b.pseudo), await hash(code, sel), sel, profil(b.profil || {}), mois(Date.now())]);
+      } catch (e) { if (e.code === '23505') return [409, /cle_pseudo/.test(e.constraint) ? 'pseudo pris' : 'id pris']; throw e; }
+      return { ok: true };
+    },
+    async '/membres/connexion'(req, b) {
+      if (failedTooOften(req)) return [429, 'trop d\'essais, réessaie dans une heure'];
+      const me = await who(req, { pseudo: b.pseudo, code: b.code });
+      if (!me) return [403, 'pseudo ou mots incorrects'];
+      const { rows } = await pool.query('SELECT id, pseudo, profil, depuis FROM membres WHERE id = $1', [me]);
+      return { id: me, profil: { pseudo: rows[0].pseudo, ...rows[0].profil, since: +rows[0].depuis } };
+    },
+    async '/membres/profil'(req, b, me) {
+      const p = profil(b.profil || {});
+      if (b.profil && b.profil.pseudo !== undefined) {
+        if (!pseudoOk(b.profil.pseudo)) return [400, 'pseudo invalide'];
+        try { await pool.query('UPDATE membres SET pseudo = $2, cle_pseudo = $3, profil = $4 WHERE id = $1', [me, b.profil.pseudo.trim(), clePseudo(b.profil.pseudo), p]); }
+        catch (e) { if (e.code === '23505') return [409, 'pseudo pris']; throw e; }
+      } else await pool.query('UPDATE membres SET profil = $2 WHERE id = $1', [me, p]);
+      return { ok: true };
+    },
+    async '/membres/supprimer'(req, b, me) {
+      const c = await pool.connect();
+      try {
+        await c.query('BEGIN');
+        for (const t of ['jaime', 'suivis', 'signalements']) await c.query(`DELETE FROM ${t} WHERE qui = $1`, [qui(me)]);
+        await c.query('DELETE FROM membres WHERE id = $1', [me]);  // parcours, et ce qui y est attaché, partent en cascade
+        await c.query('COMMIT');
+      } catch (e) { await c.query('ROLLBACK'); throw e; } finally { c.release(); }
+      return { ok: true };
+    },
+    async '/parcours/publier'(req, b, me) {
+      const id = String(b.id || '');
+      if (!/^[A-Za-z0-9_-]{4,60}$/.test(id) || /^(osm|off)_/.test(id) || JSON.stringify(b.doc || {}).length > 300e3) return [400, 'parcours invalide'];
+      const { rows } = await pool.query('SELECT membre, doc FROM parcours WHERE id = $1', [id]);
+      if (rows[0] && rows[0].membre !== me) return [403, 'parcours d\'un autre membre'];
+      const doc = routeDoc(b.doc, me, rows[0] && rows[0].doc); if (!doc) return [400, 'parcours invalide'];
+      await pool.query('INSERT INTO parcours (id, membre, doc) VALUES ($1, $2, $3) ON CONFLICT (id) DO UPDATE SET doc = $3', [id, me, doc]);
+      return { ok: true, createdAt: doc.createdAt, updatedAt: doc.updatedAt };
+    },
+    async '/parcours/supprimer'(req, b) {
+      const admin = isAdmin(b.cle), me = admin ? null : await who(req, b.auth);
+      if (!admin && !me) return [403, 'refusé'];
+      const r = await pool.query(admin ? 'DELETE FROM parcours WHERE id = $1' : 'DELETE FROM parcours WHERE id = $1 AND membre = $2', admin ? [String(b.id)] : [String(b.id), me]);
+      return r.rowCount ? { ok: true } : [404, 'introuvable'];
+    },
+    async '/jaime'(req, b, me) {
+      await pool.query(b.on ? 'INSERT INTO jaime (route, qui) SELECT id, $2 FROM parcours WHERE id = $1 ON CONFLICT DO NOTHING' : 'DELETE FROM jaime WHERE route = $1 AND qui = $2', [String(b.route), qui(me)]);
+      return { ok: true };
+    },
+    async '/suivre'(req, b, me) {
+      if (b.cible === me) return [400, 'soi-même'];
+      await pool.query(b.on ? 'INSERT INTO suivis (cible, qui) SELECT id, $2 FROM membres WHERE id = $1 ON CONFLICT DO NOTHING' : 'DELETE FROM suivis WHERE cible = $1 AND qui = $2', [String(b.cible), qui(me)]);
+      return { ok: true };
+    },
+    async '/signaler'(req, b, me) {
+      await pool.query('INSERT INTO signalements (route, qui, motif) SELECT id, $2, $3 FROM parcours WHERE id = $1 ON CONFLICT (route, qui) DO UPDATE SET motif = $3',
+        [String(b.route), qui(me), String(b.motif || 'autre').slice(0, 30)]);
+      return { ok: true };
+    },
+    async '/moderation'(req, b) {
+      if (!isAdmin(b.cle)) return [403, 'refusé'];
+      const [S, C] = await Promise.all([pool.query('SELECT route, motif, count(*)::int AS n FROM signalements GROUP BY route, motif'), pool.query('SELECT route, quand FROM classes')]);
+      return { signalements: S.rows, classes: Object.fromEntries(C.rows.map(r => [r.route, +r.quand])) };
+    },
+    async '/moderation/classer'(req, b) {
+      if (!isAdmin(b.cle)) return [403, 'refusé'];
+      await pool.query('INSERT INTO classes (route, quand) VALUES ($1, $2) ON CONFLICT (route) DO UPDATE SET quand = $2', [String(b.route), Date.now()]);
+      return { ok: true };
+    } };
+  // routes réservées aux membres : le code est vérifié avant d'entrer
+  const members = new Set(['/membres/profil', '/membres/supprimer', '/parcours/publier', '/jaime', '/suivre', '/signaler']);
+
+  return async function handle(req, res) {
+    const f = routes[req.url]; if (!f) return false;
+    if (tooMany(ipOf(req), 'commu:', 1200)) { send(res, 429, { erreur: 'trop de requêtes' }); return true; }
+    let raw = '';
+    for await (const c of req) { raw += c; if (raw.length > 400e3) { send(res, 413, { erreur: 'trop gros' }); return true; } }
+    let b; try { b = raw ? JSON.parse(raw) : {}; } catch { send(res, 400, { erreur: 'json invalide' }); return true; }
+    try {
+      let me = null;
+      if (members.has(req.url)) {
+        if (failedTooOften(req)) { send(res, 429, { erreur: 'trop d\'essais' }); return true; }
+        me = await who(req, b.auth); if (!me) { send(res, 403, { erreur: 'code refusé' }); return true; }
+      }
+      const r = await f(req, b, me);
+      if (Array.isArray(r)) send(res, r[0], { erreur: r[1] }); else send(res, 200, r);
+    } catch (e) { console.error(req.url, e.message); send(res, 500, { erreur: 'serveur' }); }
+    return true;
+  };
+}
