@@ -1,4 +1,4 @@
-// Départ – collecte des traces anonymes (POST /traces), relais IA de Bip bip (POST /bip), GET /sante.
+// Départ – collecte des traces anonymes (POST /traces), relais IA de Bip bip (POST /bip), personnes en ligne (POST /presence), GET /sante.
 import http from 'node:http';
 import pg from 'pg';
 
@@ -35,6 +35,22 @@ async function bip(req, res) {
   } catch (e) { console.error('bip', e.message); send(res, 502, { erreur: 'ia indisponible' }); }
 }
 
+// Personnes avec l'appli ouverte. Chaque appli tire un nombre au hasard à l'ouverture (jamais enregistré, ni ici ni sur le téléphone)
+// et le renvoie chaque minute tant qu'elle est à l'écran ; on le garde 2 min 30 en mémoire. Ni IP, ni lieu, ni pseudo.
+const here = new Map(), LIVE = 150e3;
+setInterval(() => { const t = Date.now() - LIVE; for (const [k, v] of here) if (v < t) here.delete(k); }, 60e3).unref();
+async function presence(req, res) {
+  if (tooMany(req.headers['x-forwarded-for'] || req.socket.remoteAddress, 'la:', 600)) return send(res, 429, { erreur: 'trop de requêtes' });
+  let raw = '';
+  for await (const c of req) { raw += c; if (raw.length > 200) return send(res, 413, { erreur: 'trop gros' }); }
+  let id; try { id = JSON.parse(raw).id; } catch { return send(res, 400, { erreur: 'json invalide' }); }
+  if (typeof id !== 'string' || !/^[a-z0-9]{8,40}$/.test(id)) return send(res, 400, { erreur: 'id invalide' });
+  if (here.size < 1e5 || here.has(id)) here.set(id, Date.now());  // ponytail: plafond anti-gonflement ; au-delà, compteur figé jusqu'au ménage
+  const t = Date.now() - LIVE; let n = 0;
+  for (const v of here.values()) n += v >= t;
+  send(res, 200, { n });
+}
+
 const send = (res, code, body) => {
   res.writeHead(code, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': ORIGIN, 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' });
   res.end(body ? JSON.stringify(body) : '');
@@ -50,6 +66,7 @@ http.createServer(async (req, res) => {
   if (req.method === 'OPTIONS') return send(res, 204);
   if (req.method === 'GET' && req.url === '/sante') return send(res, 200, { ok: true });
   if (req.method === 'POST' && req.url === '/bip') return bip(req, res);
+  if (req.method === 'POST' && req.url === '/presence') return presence(req, res);
   if (req.method !== 'POST' || req.url !== '/traces') return send(res, 404, { erreur: 'introuvable' });
   if (tooMany(req.headers['x-forwarded-for'] || req.socket.remoteAddress)) return send(res, 429, { erreur: 'trop de requêtes' });
   let raw = '', size = 0;

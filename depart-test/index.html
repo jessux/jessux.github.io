@@ -252,6 +252,16 @@ const todayIso = () => { const t = new Date(); return `${t.getFullYear()}-${pad(
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const TRACES_URL = 'https://trees-clinic-industries-shopper.trycloudflare.com/traces'; // ex. 'https://traces.exemple.fr/traces' (serveur : depart-serveur/). Vide = aucun envoi.
 window.BIP_URL = TRACES_URL && TRACES_URL.replace(/\/traces$/, '/bip'); // IA de Bip bip (relais OpenRouter sur le même serveur) ; vide = Bip bip sans IA
+// personnes avec l'appli ouverte : un nombre tiré au hasard à chaque ouverture (jamais enregistré), envoyé chaque minute tant que l'appli est à l'écran
+const PRESENCE_URL = TRACES_URL && TRACES_URL.replace(/\/traces$/, '/presence');
+const meId = Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+let nowN = null;
+function ping() {
+  if (!PRESENCE_URL || document.hidden) return;
+  fetch(PRESENCE_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: meId }) })
+    .then(r => r.json()).then(j => { if (!(j.n >= 0)) return; nowN = j.n; const e = document.getElementById('nowN'); if (e) e.textContent = nf(nowN); }).catch(() => {});
+}
+setInterval(ping, 60e3); document.addEventListener('visibilitychange', ping); setTimeout(ping, 0);
 const traceChoice = () => { try { return localStorage.getItem('depart-traces'); } catch (e) { return 'off'; } }, traceShareOn = () => traceChoice() === 'on';
 const traceSet = v => { try { localStorage.setItem('depart-traces', v); } catch (e) {} };
 
@@ -1214,6 +1224,7 @@ function communityView() {
   return `<h1 style="font-size:30px;margin:4px 0 6px">La communauté en chiffres</h1>
   <p class="mute" style="margin:0 0 14px">Mis à jour en direct, au ${new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}.</p>
   <div class="facts">
+    ${PRESENCE_URL ? `<div class="fact"><div class="k">En ce moment</div><b style="font-size:34px" id="nowN">${nowN == null ? '…' : nf(nowN)}</b><p>personnes avec l'appli ouverte · compteur anonyme, rien n'est enregistré</p></div>` : ''}
     ${big(U.length, 'Utilisateurs inscrits', 'profils avec un pseudo')}
     ${big(C.length, 'Créateurs', `ont publié au moins un parcours${U.length ? ' · ' + nf(C.length / U.length * 100) + ' % des inscrits' : ''}`)}
     ${big(RC.length + osmTotal, 'Parcours publiés', `${nf(RC.reduce((s, r) => s + (r.distance || 0), 0) + osmKm)} km au total · ${nf(RC.length)} par les membres, ${offTotal ? nf(offTotal) + " itinéraires officiels, " : ""}${nf(osmTotal - offTotal)} OpenStreetMap${withoutAuthor ? ` · dont ${withoutAuthor} d'un profil effacé` : ''}`)}
