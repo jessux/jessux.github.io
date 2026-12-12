@@ -1550,7 +1550,7 @@ function zoneTrim(track) { const z = zoneGet(); if (!z || !track) return track; 
   return track.split(';').filter(t => { const a = t.split(',').map(Number); return !(isFinite(a[0]) && hav(c, a) * 1000 < z.r); }).join(';'); }
 function zoneMapDraw() {
   const el = $('#zoneMap'); if (!el || el.dataset.on || !window.L) return; el.dataset.on = 1;
-  const z = zoneGet(), m = L.map(el).setView(z ? [z.la, z.lo] : here ? [here.lat, here.lng] : [46.6, 2.4], z || here ? 15 : 5); baseMap(m, 19);
+  const z = zoneGet(), m = L.map(el).setView(z ? [z.la, z.lo] : here ? [here.la, here.lo] : [46.6, 2.4], z || here ? 15 : 5); baseMap(m, 19);
   let mk = null, ci = null; const show = q => { if (!q) return; mk && mk.remove(); ci && ci.remove(); mk = L.marker([q.la, q.lo]).addTo(m); ci = L.circle(zoneCenter(q), { radius: q.r, color: '#E8501A', weight: 2 }).addTo(m); };
   show(z); m.on('click', e => { zonePut(e.latlng.lat, e.latlng.lng); show(zoneGet()); toast('Zone privée enregistrée sur ce téléphone'); });
 }
