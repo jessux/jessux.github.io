@@ -257,9 +257,11 @@ const traceSet = v => { try { localStorage.setItem('depart-traces', v); } catch 
 
 let db = null, user = null, dl = null, me = null, admin = false, canWrite = null;
 // index des zones : { '43_3': { n: parcours, km, s: { rando: n, … } } } -> totaux France sans tout charger
-let osmRoutes = [], osmDone = new Set(), osmTotal = 0, osmKm = 0, osmSp = {}, osmSpAll = {};
+let osmRoutes = [], osmDone = new Set(), osmTotal = 0, osmKm = 0, osmSp = {}, osmSpAll = {}, offTotal = 0;
+// comptes d'import : OpenStreetMap et itinéraires officiels en open data (parcs, départements…) ; des sources, pas des membres
+const imp = u => u === 'osm' || u === 'officiel';
 const osmIdx = fetch('osm/index.json').then(r => r.json()).catch(() => ({}));
-osmIdx.then(i => { for (const v of Object.values(i)) { osmTotal += v.n || 0; osmKm += v.km || 0; for (const [k, n] of Object.entries(v.p || v.s || {})) osmSp[k] = (osmSp[k] || 0) + n; for (const [k, n] of Object.entries(v.s || {})) osmSpAll[k] = (osmSpAll[k] || 0) + n; } if (loaded.routes && ['community', 'user'].includes(view.name)) render(); });
+osmIdx.then(i => { for (const v of Object.values(i)) { osmTotal += v.n || 0; offTotal += v.o || 0; osmKm += v.km || 0; for (const [k, n] of Object.entries(v.p || v.s || {})) osmSp[k] = (osmSp[k] || 0) + n; for (const [k, n] of Object.entries(v.s || {})) osmSpAll[k] = (osmSpAll[k] || 0) + n; } if (loaded.routes && ['community', 'user'].includes(view.name)) render(); });
 let routes = [], likes = [], ratings = [], follows = [], dones = [], reports = [], pseudos = {}, loaded = { routes: false, profiles: false };
 let view = { name: 'list' }, draft = null, busy = false;
 let towns = null, townsLoading = null;
@@ -339,7 +341,7 @@ const decode = s => !s ? [] : s.split(';').map(t => { const a = t.split(',').map
 const xesc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function toGpx(r) {
   const pts = decode(r.track), wpts = (r.waypoints || []).map(w => `<wpt lat="${w.la}" lon="${w.lo}"><name>${xesc(w.n)}</name></wpt>`).join('\n');
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Depart" xmlns="http://www.topografix.com/GPX/1/1">\n<metadata><name>${xesc(r.title)}</name>${r.createdBy === 'osm' ? '<desc>Tracé © les contributeurs d\'OpenStreetMap, licence ODbL. D+ : altitudes IGN.</desc><copyright author="Contributeurs OpenStreetMap"><license>https://opendatacommons.org/licenses/odbl/1-0/</license></copyright><link href="https://www.openstreetmap.org/copyright"><text>© les contributeurs d\'OpenStreetMap</text></link>' : ''}</metadata>\n${wpts}${wpts ? '\n' : ''}<trk><name>${xesc(r.title)}</name><trkseg>\n` +
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Depart" xmlns="http://www.topografix.com/GPX/1/1">\n<metadata><name>${xesc(r.title)}</name>${r.src ? `<desc>Tracé : ${xesc(r.src.n)}, ${xesc(r.src.l)}. D+ : altitudes IGN.</desc><link href="${xesc(r.src.u)}"><text>${xesc(r.src.t)}</text></link>` : ''}${r.createdBy === 'osm' ? '<desc>Tracé © les contributeurs d\'OpenStreetMap, licence ODbL. D+ : altitudes IGN.</desc><copyright author="Contributeurs OpenStreetMap"><license>https://opendatacommons.org/licenses/odbl/1-0/</license></copyright><link href="https://www.openstreetmap.org/copyright"><text>© les contributeurs d\'OpenStreetMap</text></link>' : ''}</metadata>\n${wpts}${wpts ? '\n' : ''}<trk><name>${xesc(r.title)}</name><trkseg>\n` +
     pts.map(p => `<trkpt lat="${p[0]}" lon="${p[1]}">${p[2] != null ? `<ele>${p[2]}</ele>` : ''}</trkpt>`).join('\n') + `\n</trkseg></trk>\n</gpx>\n`;
 }
 function fileSlug(s) { return (s || 'parcours').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'parcours'; }
@@ -456,13 +458,13 @@ const following = u => follows.filter(f => f.from === u).map(f => f.to);
 const followers = u => follows.filter(f => f.to === u).map(f => f.from);
 const iFollow = u => !!me && follows.some(f => f.from === me && f.to === u);
 const routesOf = u => routes.filter(r => authorOf(r) === u).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-const people = () => Object.keys(pseudos).filter(u => u !== 'osm' && pseudos[u] && pseudos[u].pseudo);  // OSM : une source, pas un membre
+const people = () => Object.keys(pseudos).filter(u => !imp(u) && pseudos[u] && pseudos[u].pseudo);  // OSM : une source, pas un membre
 const avatar = (u, size = 28) => `<i style="width:${size}px;height:${size}px;border-radius:${size / 2}px;font-size:${Math.round(size * 0.4)}px">${esc(initials(nm(u)))}</i>`;
-const userChip = u => u ? `<button class="av" data-act="openUser" data-id="${esc(u)}" style="border:0;cursor:pointer">${avatar(u)}<b>${esc(nm(u))}</b>${pseudos[u] && u !== 'osm' ? ' <span aria-hidden="true" title="' + esc(levelOf(u).n) + '">' + levelOf(u).e + '</span>' : ''}</button>` : '';
+const userChip = u => u ? `<button class="av" data-act="openUser" data-id="${esc(u)}" style="border:0;cursor:pointer">${avatar(u)}<b>${esc(nm(u))}</b>${pseudos[u] && !imp(u) ? ' <span aria-hidden="true" title="' + esc(levelOf(u).n) + '">' + levelOf(u).e + '</span>' : ''}</button>` : '';
 // nombre de parcours d'un auteur ; pour OpenStreetMap, le total France (seuls ceux autour du lieu choisi sont chargés)
-const nRoutes = u => u === 'osm' && osmTotal ? osmTotal : routesOf(u).length;
+const nRoutes = u => u === 'osm' && osmTotal ? osmTotal - offTotal : u === 'officiel' && offTotal ? offTotal : routesOf(u).length;
 function followBtn(u, sm = false) {
-  if (!u || u === me || !me || u === 'osm') return '';  // s'abonner à OSM noierait le fil « Sportifs suivis »
+  if (!u || u === me || !me || imp(u)) return '';  // s'abonner à OSM noierait le fil « Sportifs suivis »
   const on = iFollow(u);
   return `<button class="btn${sm ? ' sm' : ''}${on ? ' ok' : ' p'}" data-act="follow" data-id="${esc(u)}" aria-pressed="${on}">${on ? 'Abonné ✓' : '+ Suivre'}</button>`;
 }
@@ -682,9 +684,9 @@ function tileThumb(r) {
   const ox = (Math.min(...xs) + Math.max(...xs)) / 2 - W / 2, oy = (Math.min(...ys) + Math.max(...ys)) / 2 - H / 2, n = 2 ** z, pc = (v, t) => (v / t * 100).toFixed(2) + '%';
   let img = '';
   for (let tx = Math.floor(ox / 256); tx <= Math.floor((ox + W) / 256); tx++) for (let ty = Math.floor(oy / 256); ty <= Math.floor((oy + H) / 256); ty++)
-    if (ty >= 0 && ty < n) img += `<img src="https://tile.openstreetmap.org/${z}/${((tx % n) + n) % n}/${ty}.png" alt="" loading="lazy" style="left:${pc(tx * 256 - ox, W)};top:${pc(ty * 256 - oy, H)};width:${pc(256, W)};height:${pc(256, H)}">`;
+    if (ty >= 0 && ty < n) img += `<img src="${tileUrl(IGN, z, ((tx % n) + n) % n, ty)}" onerror="this.onerror=null;this.src='${tileUrl(OSMT, z, ((tx % n) + n) % n, ty)}'" alt="" loading="lazy" style="left:${pc(tx * 256 - ox, W)};top:${pc(ty * 256 - oy, H)};width:${pc(256, W)};height:${pc(256, H)}">`;
   const d = 'M' + P.map(p => (p[0] - ox).toFixed(1) + ' ' + (p[1] - oy).toFixed(1)).join('L'), [sx, sy] = [P[0][0] - ox, P[0][1] - oy];
-  return `<div class="tmap">${img}<svg class="tsvg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" fill="none" stroke="#fff" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" opacity=".8"${r.estimated && !g ? ' stroke-dasharray="1 0"' : ''}/><path d="${d}" fill="none" stroke="#E8501A" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"${r.estimated && !g ? ' stroke-dasharray="8 6"' : ''}/><circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="6" fill="#12161C" stroke="#fff" stroke-width="2.5"/></svg><span class="tcopy">© OSM</span></div>`;
+  return `<div class="tmap">${img}<svg class="tsvg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" fill="none" stroke="#fff" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" opacity=".8"${r.estimated && !g ? ' stroke-dasharray="1 0"' : ''}/><path d="${d}" fill="none" stroke="#E8501A" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"${r.estimated && !g ? ' stroke-dasharray="8 6"' : ''}/><circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="6" fill="#12161C" stroke="#fff" stroke-width="2.5"/></svg><span class="tcopy">© IGN · OSM</span></div>`;
 }
 const thumb = (r, k = 4) => (k > 1 && tileThumb(r)) || (r.estimated ? wpSvg(r.waypoints, r.loop) : trackSvg(decode(r.track), k));
 function routeCard(r, l = locOf(r), d = distTo(r)) {
@@ -1020,7 +1022,7 @@ function liveMap() {
   if (live.mapEl) { slot.appendChild(live.mapEl); live.map.invalidateSize(); return; }
   const el = document.createElement('div'); el.className = 'map real'; el.style.height = '300px'; slot.appendChild(el);
   const m = L.map(el, { zoomControl: false });
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© les contributeurs d\'OpenStreetMap</a>' }).addTo(m);
+  baseMap(m, 19);
   live.line = liveLine();
   if (live.line.length > 1) { const pl = L.polyline(live.line, { color: '#E8501A', weight: 6, opacity: .75 }).addTo(m); m.fitBounds(pl.getBounds(), { padding: [20, 20] }); }
   else m.setView(live.line[0] || [46.6, 2.4], live.line.length ? 15 : 5);
@@ -1161,7 +1163,7 @@ const badgeOf = id => BADGES.find(b => b.id === id);
 const hasBadge = (u, b) => b.v(u) >= b.goal;
 const badgesOf = u => BADGES.filter(b => hasBadge(u, b));
 const vitrineOf = u => ((pseudos[u] || {}).vitrine || []).map(badgeOf).filter(b => b && hasBadge(u, b)).slice(0, 3);
-const lvlTag = u => { if (u === 'osm') return ''; const l = levelOf(u); return `<span class="lvl" style="--lc:${l.c}" title="${esc(l.n)}">${l.e} ${esc(l.n)}</span>`; };
+const lvlTag = u => { if (imp(u)) return ''; const l = levelOf(u); return `<span class="lvl" style="--lc:${l.c}" title="${esc(l.n)}">${l.e} ${esc(l.n)}</span>`; };
 function levelCard(u, mine) {
   const l = levelOf(u), nx = nextLevel(u), r = rhythm(u), pct = nx ? Math.min(100, Math.round(r / nx.l.min * 100)) : 100, pts = pointsOf(u), ptm = pointsOf(u, monthStart());
   return `<div class="card lvcard" style="--lc:${l.c}"><div class="row" style="align-items:flex-start"><div><div class="small mute" style="font-weight:700;letter-spacing:.5px;text-transform:uppercase">Niveau</div><h2 style="font-size:24px;margin:4px 0 2px">${l.e} ${esc(l.n)}</h2><div class="small mute">${esc(l.d)}</div></div>
@@ -1205,7 +1207,7 @@ function levelPie(U) {
 }
 function communityView() {
   // tous les parcours : ceux des membres + tous les itinéraires OSM de France (totaux de osm/index.json, seuls ceux autour du lieu sont chargés)
-  const RC = routes.filter(r => r.createdBy !== 'osm');
+  const RC = routes.filter(r => !imp(r.createdBy));
   const U = people(), C = U.filter(u => routesOf(u).length), withoutAuthor = RC.filter(r => !pseudos[authorOf(r)]).length;
   const rows = SPORTS.map(([k, l]) => ({ k, label: l, n: RC.filter(r => sportsOf(r)[0] === k).length + (osmSp[k] || 0), any: RC.filter(r => sportsOf(r).includes(k)).length + (osmSpAll[k] || 0) })).sort((a, b) => b.n - a.n || b.any - a.any); // chaque parcours compté une fois, dans son activité principale : la somme des tuiles = le total
   const big = (n, l, sub) => `<div class="fact"><div class="k">${l}</div><b style="font-size:34px">${nf(n)}</b>${sub ? `<p>${sub}</p>` : ''}</div>`;
@@ -1214,7 +1216,7 @@ function communityView() {
   <div class="facts">
     ${big(U.length, 'Utilisateurs inscrits', 'profils avec un pseudo')}
     ${big(C.length, 'Créateurs', `ont publié au moins un parcours${U.length ? ' · ' + nf(C.length / U.length * 100) + ' % des inscrits' : ''}`)}
-    ${big(RC.length + osmTotal, 'Parcours publiés', `${nf(RC.reduce((s, r) => s + (r.distance || 0), 0) + osmKm)} km au total · ${nf(RC.length)} par les membres, ${nf(osmTotal)} itinéraires OpenStreetMap${withoutAuthor ? ` · dont ${withoutAuthor} d'un profil effacé` : ''}`)}
+    ${big(RC.length + osmTotal, 'Parcours publiés', `${nf(RC.reduce((s, r) => s + (r.distance || 0), 0) + osmKm)} km au total · ${nf(RC.length)} par les membres, ${offTotal ? nf(offTotal) + " itinéraires officiels, " : ""}${nf(osmTotal - offTotal)} OpenStreetMap${withoutAuthor ? ` · dont ${withoutAuthor} d'un profil effacé` : ''}`)}
   </div>
   <div class="sec">Parcours par activité</div>
   <div class="spt">${rows.map(r => r.n || r.any ? `<button data-act="statSport" data-id="${r.k}"${r.n ? '' : ' class="alt"'}><span class="e" aria-hidden="true">${SP_E[r.k]}</span><b>${r.n ? nf(r.n) : 'Voir'}</b><span class="l">${esc(r.label)}</span></button>` : `<div class="off"><span class="e" aria-hidden="true">${SP_E[r.k]}</span><b>Bientôt</b><span class="l">${esc(r.label)}</span></div>`).join('')}</div>
@@ -1247,7 +1249,7 @@ function listView() {
   // ponytail: rayon fixe de 30 km autour du lieu choisi ; sans lieu, pas de « Populaires » (ça sortait des parcours à l'autre bout du pays)
   const pop = here ? R.filter(r => (distTo(r) ?? 1e9) < 30).sort((a, b) => score(b) - score(a)).slice(0, 10) : [];
   if (pop.length) h += `<div class="sec">Populaires autour ${/^[aeiouyàâéèêîôûh]/i.test(here.label) ? 'd\'' : 'de '}${esc(here.label)}</div>` + tileRow(pop);
-  const fresh = R.filter(r => r.createdBy !== 'osm').sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 10);  // OSM : import sans date, pas une nouveauté
+  const fresh = R.filter(r => !imp(r.createdBy)).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 10);  // OSM : import sans date, pas une nouveauté
   if (fresh.length) h += `<div class="sec">Nouveautés</div>` + tileRow(fresh);
   const off = R.filter(offOf).sort((a, b) => (offOf(a).date || '9') .localeCompare(offOf(b).date || '9')).slice(0, 10);
   if (off.length) h += `<div class="sec">Parcours officiels · reconnaître avant la course</div>` + tileRow(off);
@@ -1294,8 +1296,9 @@ function routeRateBlock(rt) {
 }
 // sources à citer (licences ODbL, Etalab, CC BY) : tracé OSM et origine du D+
 function srcLine(rt) {
-  const osm = rt.createdBy === 'osm', ign = osm || !rt.elev;
+  const osm = rt.createdBy === 'osm', ign = osm || rt.src || !rt.elev;
   if (!ign) return '';
+  if (rt.src) return `<p class="small mute" style="margin:6px 0 0">Tracé : ${esc(rt.src.n)} (<a href="${esc(rt.src.u)}" target="_blank" rel="noopener">${esc(rt.src.l)}</a>)${rt.src.ign ? ' · D+ calculé avec les altitudes de l\'IGN' : ''}</p>`;
   return `<p class="small mute" style="margin:6px 0 0">${osm ? `Tracé © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">les contributeurs d'OpenStreetMap</a> (ODbL) · ` : ''}D+ calculé avec les altitudes de l'IGN</p>`;
 }
 function routeView(rt) {
@@ -1327,7 +1330,15 @@ function routeView(rt) {
   return h;
 }
 
-/* ---------- vraie carte (OpenStreetMap) ---------- */
+/* ---------- vraie carte : Plan IGN (Licence Ouverte, sans clé) ; hors de France l'IGN répond 404 -> tuile OpenStreetMap ---------- */
+const IGN = 'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&STYLE=normal&TILEMATRIXSET=PM&FORMAT=image/png&TILEMATRIX={z}&TILECOL={x}&TILEROW={y}';
+const OSMT = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const tileUrl = (t, z, x, y) => t.replace('{z}', z).replace('{x}', x).replace('{y}', y);
+function baseMap(m, maxZoom) {
+  L.tileLayer(IGN, { maxZoom, attribution: '<a href="https://geoservices.ign.fr/" target="_blank" rel="noopener">Plan IGN</a> · hors de France <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>' })
+    .on('tileerror', e => { if (!e.tile.dataset.osm) { e.tile.dataset.osm = 1; e.tile.src = tileUrl(OSMT, e.coords.z, e.coords.x, e.coords.y); } })
+    .addTo(m);
+}
 const geoCache = (() => { try { return JSON.parse(localStorage.getItem('depart-geo')) || {}; } catch (e) { return {}; } })();
 const geoSave = () => { try { localStorage.setItem('depart-geo', JSON.stringify(geoCache)); } catch (e) {} };
 let geoBusy = false;
@@ -1361,7 +1372,7 @@ async function drawMap() {
   const el = $('#rmap'); if (!el || !window.L) return; const rt = routes.find(r => r.id === el.dataset.id); if (!rt) return;
   el.innerHTML = ''; el.classList.add('real');
   const m = L.map(el, { scrollWheelZoom: false });
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© les contributeurs d\'OpenStreetMap</a>' }).addTo(m);
+  baseMap(m, 18);
   const wp = (rt.waypoints || []).map(w => [w.la, w.lo]), pts = decode(rt.track).map(p => [p[0], p[1]]);
   const line = rt.estimated ? (rt.loop && wp.length ? [...wp, wp[0]] : wp) : pts;
   if (!line.length) { m.setView([46.6, 2.4], 5); return; }
@@ -1388,8 +1399,8 @@ function userView(u) {
     ${p.bio ? `<p style="margin:8px 0 0;white-space:pre-line">${esc(p.bio)}</p>` : ''}
     <div class="stats" style="margin-top:16px"><div><b>${nf(nRoutes(u))}</b><span>parcours</span></div><div><b>${F.length}</b><span>abonné${F.length > 1 ? 's' : ''}</span></div><div><b>${G.length}</b><span>abonnement${G.length > 1 ? 's' : ''}</span></div><div><b>${lk}</b><span>J'aime reçus</span></div></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:16px">${mine ? `<button class="btn" data-act="profile">Modifier mon profil</button><button class="btn" data-act="stats">Mes statistiques</button>` : followBtn(u)}<button class="btn${mine ? ' p' : ''}" data-act="share" data-id="u:${esc(u)}">Partager ${mine ? 'mon' : 'ce'} profil</button></div>
-    <p class="small mute" style="margin:12px 0 0">Code profil : <b style="letter-spacing:1px">${codeOf(u)}</b>${totKm && u !== 'osm' ? ' · ' + nf(totKm) + ' km de parcours publiés' : ''}</p></div>
-  ${u === 'osm' ? '' : levelCard(u, mine) + badgesBlock(u, mine)}${mine ? pointsHelp() : ''}`;
+    <p class="small mute" style="margin:12px 0 0">Code profil : <b style="letter-spacing:1px">${codeOf(u)}</b>${totKm && !imp(u) ? ' · ' + nf(totKm) + ' km de parcours publiés' : ''}</p></div>
+  ${imp(u) ? '' : levelCard(u, mine) + badgesBlock(u, mine)}${mine ? pointsHelp() : ''}`;
   if (mine) { const S = doneList(me).map(x => ({ x, rt: routes.find(r => r.id === x.routeId) })).filter(o => o.rt);
     h += `<div class="sec">Mes sorties · ${S.length}</div>` + (S.length ? S.slice(0, 30).map(({ x, rt }) => { const s = x.sport || sportsOf(rt)[0], k = x.km || rt.distance || 0;
       return `<div class="card"><div class="row" style="gap:12px;align-items:flex-start"><div style="flex:1"><div>${sportTag(s)}${x.live ? ' <span class="tag t-done">GPS</span>' : ''}</div>
@@ -1398,8 +1409,8 @@ function userView(u) {
         <button class="btn p sm" data-act="defi" data-id="d:${esc(x.id)}">🎬 Défier</button></div></div>`; }).join('')
       : `<p class="small mute">Faites un parcours avec « J'y vais ! » ou « J'ai fait ce parcours » : il apparaîtra ici, prêt à être partagé.</p>`); }
   // ponytail: OSM = des centaines de parcours chargés ; on montre les 50 plus proches du lieu choisi
-  const RL = u === 'osm' ? [...R].sort((a, b) => (distTo(a) ?? 1e9) - (distTo(b) ?? 1e9)).slice(0, 50) : R;
-  h += `<div class="sec">${mine ? 'Mes parcours' : u === 'osm' ? (here ? 'Autour de ' + esc(here.label) : 'Chargés') : 'Ses parcours'} · ${R.length}</div>` + (R.length ? RL.map(r => routeCard(r)).join('') : `<p class="small mute">${mine ? 'Vous n\'avez encore publié aucun parcours.' : 'Aucun parcours publié pour l\'instant.'}</p>${mine ? '<button class="btn p" data-act="newRoute">+ Créer un parcours</button>' : ''}`);
+  const RL = imp(u) ? [...R].sort((a, b) => (distTo(a) ?? 1e9) - (distTo(b) ?? 1e9)).slice(0, 50) : R;
+  h += `<div class="sec">${mine ? 'Mes parcours' : imp(u) ? (here ? 'Autour de ' + esc(here.label) : 'Chargés') : 'Ses parcours'} · ${R.length}</div>` + (R.length ? RL.map(r => routeCard(r)).join('') : `<p class="small mute">${mine ? 'Vous n\'avez encore publié aucun parcours.' : 'Aucun parcours publié pour l\'instant.'}</p>${mine ? '<button class="btn p" data-act="newRoute">+ Créer un parcours</button>' : ''}`);
   if (mine) {
     h += `<div class="sec">Mes abonnements · ${G.length}</div>` + (G.length ? G.filter(x => pseudos[x]).map(personCard).join('') : `<p class="small mute">Vous ne suivez personne pour l'instant.</p><button class="btn sm" data-act="exPeople">Découvrir des créateurs</button>`);
     if (F.length) h += `<div class="sec">Mes abonnés · ${F.length}</div><div class="people">${F.map(userChip).join('')}</div>`;
@@ -1612,7 +1623,7 @@ async function act(a, id, el) {
     case 'report': { const [rid, reason] = String(id).split(':'); try { const nx = { ...myReports, [rid]: { reason, at: Date.now() } }; await db.doc('reports/' + me).set({ r: nx }); myReports = nx; view.report = null; render(); toast('Merci, le signalement est transmis'); } catch (e) { toast('Action refusée'); } break; }
     case 'modDismiss': try { await db.doc('config/mod').set({ dismissed: { ...(modCfg.dismissed || {}), [id]: Date.now() } }); toast('Signalements classés'); } catch (e) { toast('Action refusée'); } break;
     case 'modRemove': try { await db.doc('routes/' + id).delete(); await db.doc('config/mod').set({ dismissed: { ...(modCfg.dismissed || {}), [id]: Date.now() } }); toast('Parcours retiré'); } catch (e) { toast('Action refusée'); } break;
-    case 'gpxRoute': { const rt = routes.find(x => x.id === id); if (rt && rt.track) save(fileSlug(rt.name) + '.gpx', toGpx({ title: rt.name, track: rt.track, waypoints: rt.waypoints, createdBy: rt.createdBy })); else toast('Pas de tracé GPX pour ce parcours'); break; }
+    case 'gpxRoute': { const rt = routes.find(x => x.id === id); if (rt && rt.track) save(fileSlug(rt.name) + '.gpx', toGpx({ title: rt.name, track: rt.track, waypoints: rt.waypoints, createdBy: rt.createdBy, src: rt.src })); else toast('Pas de tracé GPX pour ce parcours'); break; }
     case 'delRoute': view.confirmRoute = id; render(); break;
     case 'delRouteNo': view.confirmRoute = null; render(); break;
     case 'delRouteYes': { const rt = routes.find(x => x.id === id); if (!rt || !(isMine(rt) || admin)) break; try { await db.doc('routes/' + id).delete(); view.confirmRoute = null; toast(isMine(rt) ? 'Parcours supprimé' : 'Parcours retiré'); back(); } catch (e) { toast('Suppression refusée'); } break; }
@@ -1694,7 +1705,7 @@ async function osmLoad(cells) {
 function tryDeep() {
   if (!deep) return;
   if (deep.p && loaded.profiles) { const u = uidByCode(deep.p); deep = null; if (u) go({ name: 'user', id: u }); }
-  else if (deep.r && loaded.routes) { const id = deep.r; const oc = id.match(/^osm_(-?\d+_-?\d+)_/); if (oc && !routes.some(x => x.id === id) && !osmDone.has(oc[1])) { osmLoad([oc[1]]); return; } deep = null; if (routes.some(x => x.id === id)) go({ name: 'rv', id }); }
+  else if (deep.r && loaded.routes) { const id = deep.r; const oc = id.match(/^(?:osm|off)_(-?\d+_-?\d+)_/); if (oc && !routes.some(x => x.id === id)) { if (!osmDone.has(oc[1])) osmLoad([oc[1]]); return; } /* zone en cours de chargement : tryDeep est rappelé après */ deep = null; if (routes.some(x => x.id === id)) go({ name: 'rv', id }); }
 }
 
 /* ---------- démarrage ---------- */
@@ -1711,7 +1722,7 @@ function tryDeep() {
   try { canWrite = user && user.can ? await user.can('data.write') : null; } catch (e) {}
   const fail = () => { clearTimeout(timer); app.innerHTML = '<div class="card empty"><h2 style="font-size:20px">Lecture impossible</h2><p class="mute">Les parcours ne sont pas accessibles avec votre accès actuel.</p></div>'; };
   db.collection('routes').onSnapshot(s => { clearTimeout(timer); routes = s.docs.map(d => ({ id: d.id, ...d.data() })).concat(osmRoutes); loaded.routes = true; render(); tryDeep(); setTimeout(geoPrefetch, 800); }, fail);
-  db.collection('profiles').onSnapshot(s => { const m = {}; s.docs.forEach(d => { m[d.id] = d.data(); }); m.osm = { pseudo: 'OpenStreetMap', bio: 'Itinéraires balisés tracés par les contributeurs OpenStreetMap (licence ODbL). La liste ci-dessous montre ceux autour du lieu choisi.' }; pseudos = m; loaded.profiles = true; render(); tryDeep(); }, () => {});
+  db.collection('profiles').onSnapshot(s => { const m = {}; s.docs.forEach(d => { m[d.id] = d.data(); }); m.osm = { pseudo: 'OpenStreetMap', bio: 'Itinéraires balisés tracés par les contributeurs OpenStreetMap (licence ODbL). La liste ci-dessous montre ceux autour du lieu choisi.' }; m.officiel = { pseudo: 'Itinéraires officiels', bio: 'Parcours publiés en open data par les parcs nationaux et régionaux, les départements et les collectivités (Licence Ouverte, ODbL). Chaque fiche cite son producteur et sa licence. La liste ci-dessous montre ceux autour du lieu choisi.' }; pseudos = m; loaded.profiles = true; render(); tryDeep(); }, () => {});
   db.collection('ratings').onSnapshot(s => { ratings = s.docs.map(d => d.data()).filter(x => x && x.uid && x.routeId); render(); }, () => {});
   db.collection('likes').onSnapshot(s => { likes = s.docs.map(d => d.data()).filter(l => l && l.routeId && l.uid); render(); }, () => {});
   db.collection('follows').onSnapshot(s => { follows = s.docs.map(d => d.data()).filter(f => f && f.from && f.to); render(); }, () => {});
