@@ -1,6 +1,7 @@
 // Communauté Départ : pseudos, parcours publiés, J'aime, abonnements, signalements.
 // Règles de confidentialité (décidées avec l'utilisateur, ne pas les assouplir sans lui) :
-// - un membre = un pseudo, sans e-mail ni téléphone ; sa preuve = un code de 6 mots, dont on ne garde que l'empreinte (scrypt) ;
+// - un membre = un pseudo, sans e-mail ni téléphone ; sa preuve = une clé d'accès (passkey : on ne garde que la clé publique)
+//   ou, en secours, un code de 6 mots dont on ne garde que l'empreinte (scrypt) ;
 // - le serveur ne connaît que le pseudo, la bio, les activités, les badges affichés et les parcours publiés ;
 // - dates arrondies au mois ; le domicile est retiré du tracé par le téléphone avant l'envoi ;
 // - J'aime, abonnements, signalements, « faits », notes : seuls des totaux (ou des notes sans auteur) sortent ; « qui » est une empreinte HMAC du membre, jamais son id ;
@@ -8,6 +9,7 @@
 // - « Tout supprimer » efface tout de suite et pour de bon.
 import crypto from 'node:crypto';
 import { promisify } from 'node:util';
+import { generateRegistrationOptions, verifyRegistrationResponse, generateAuthenticationOptions, verifyAuthenticationResponse } from '@simplewebauthn/server';
 const scrypt = promisify(crypto.scrypt);
 
 export const MIGRATION = `
@@ -22,6 +24,8 @@ CREATE TABLE IF NOT EXISTS signalements (route text NOT NULL REFERENCES parcours
 CREATE TABLE IF NOT EXISTS classes (route text PRIMARY KEY, quand bigint NOT NULL);
 CREATE TABLE IF NOT EXISTS faits (route text NOT NULL, qui text NOT NULL, n integer NOT NULL, PRIMARY KEY (route, qui));
 CREATE TABLE IF NOT EXISTS notes (route text NOT NULL, qui text NOT NULL, diff smallint NOT NULL, beaute smallint NOT NULL, PRIMARY KEY (route, qui));
+ALTER TABLE membres ALTER empreinte DROP NOT NULL, ALTER sel DROP NOT NULL;  -- membres à clé d'accès : pas de 6 mots
+CREATE TABLE IF NOT EXISTS cles (id text PRIMARY KEY, membre text NOT NULL REFERENCES membres(id) ON DELETE CASCADE, cle text NOT NULL, compteur bigint NOT NULL DEFAULT 0);
 ALTER TABLE jaime DROP CONSTRAINT IF EXISTS jaime_route_fkey;  -- J'aime aussi sur les parcours OSM / officiels (fichiers statiques, pas dans parcours)`;
 
 const mois = t => { const d = new Date(t); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1); };
@@ -30,26 +34,41 @@ export const clePseudo = p => plain(p).replace(/[^a-z0-9]/g, '');
 export const normCode = c => { const w = plain(c).split(/[^a-z]+/).filter(Boolean); return w.length === 6 && w.every(x => x.length <= 12) ? w.join(' ') : null; };
 const pseudoOk = p => typeof p === 'string' && /^[\p{L}\p{N} _.'-]{3,20}$/u.test(p.trim()) && clePseudo(p).length >= 3;
 
-export function commu({ pool, send, tooMany, ipOf, secret, adminKey }) {
+export function commu({ pool, send, tooMany, ipOf, secret, adminKey, origins = [] }) {
   if (!secret) throw new Error('COMMU_SECRET manquant');
   const qui = id => crypto.createHmac('sha256', secret).update(id).digest('hex').slice(0, 32);
   const hash = async (code, sel) => (await scrypt(code, sel, 32, { N: 16384, r: 8, p: 1 })).toString('hex');
   const same = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
   const isAdmin = cle => !!adminKey && typeof cle === 'string' && same(cle, adminKey);
+  // jeton des membres à clé d'accès, remis après vérification de la clé ; le même sur tous leurs appareils
+  // ponytail: sans état, révocable seulement en supprimant le membre (comme les 6 mots) ; table de jetons si on veut « déconnecter un appareil »
+  const jeton = id => crypto.createHmac('sha256', secret).update('jeton:' + id).digest('hex');
 
   /** Vérifie {id ou pseudo, code} ; renvoie l'id du membre, ou null. Les échecs sont limités par IP (devinette des 6 mots). */
   async function who(req, a) {
     if (!a || typeof a !== 'object') return null;
-    const code = normCode(a.code || ''); if (!code) return null;
     if (tooMany(ipOf(req), 'auth:', 300)) return null;
+    if (typeof a.jeton === 'string' && a.id) {
+      if (same(a.jeton, jeton(String(a.id))) && (await pool.query('SELECT 1 FROM membres WHERE id = $1', [String(a.id)])).rowCount) return String(a.id);
+      return fail(req);
+    }
+    const code = normCode(a.code || ''); if (!code) return null;
     const { rows } = a.id ? await pool.query('SELECT id, empreinte, sel FROM membres WHERE id = $1', [String(a.id)])
       : await pool.query('SELECT id, empreinte, sel FROM membres WHERE cle_pseudo = $1', [clePseudo(a.pseudo || '')]);
-    if (rows[0] && same(await hash(code, rows[0].sel), rows[0].empreinte)) return rows[0].id;
-    fails.set(ipOf(req), (fails.get(ipOf(req)) || 0) + 1); return null;
+    if (rows[0] && rows[0].empreinte && same(await hash(code, rows[0].sel), rows[0].empreinte)) return rows[0].id;
+    return fail(req);
   }
+  const fail = req => { fails.set(ipOf(req), (fails.get(ipOf(req)) || 0) + 1); return null; };
   // codes refusés : 20 par IP et par heure, puis on bloque (deviner 6 mots parmi 1166 reste de toute façon hors de portée)
   const fails = new Map(); setInterval(() => fails.clear(), 3600e3).unref();
   const failedTooOften = req => (fails.get(ipOf(req)) || 0) >= 20;
+
+  // clés d'accès (WebAuthn) : l'identifiant de site (rpID) est le domaine de la page qui appelle, s'il fait partie des origines autorisées
+  const rp = req => { const o = req.headers.origin; return o && origins.includes(o) ? { expectedOrigin: o, expectedRPID: new URL(o).hostname } : null; };
+  const defis = new Map();  // défi → expiration ; à usage unique
+  const defiOk = c => { const t = defis.get(c); defis.delete(c); return !!t && t > Date.now(); };
+  setInterval(() => { for (const [c, t] of defis) if (t < Date.now()) defis.delete(c); }, 60e3).unref();
+  const moi = async id => { const { rows } = await pool.query('SELECT pseudo, profil, depuis FROM membres WHERE id = $1', [id]); return { pseudo: rows[0].pseudo, ...rows[0].profil, since: +rows[0].depuis }; };
 
   /** Parcours qui peut recevoir J'aime / faits / notes : un parcours de membre, ou un parcours importé (osm_, off_ : fichiers statiques). */
   const routeOk = async route => /^(osm|off)_[A-Za-z0-9_-]{4,80}$/.test(route) || !!(await pool.query('SELECT 1 FROM parcours WHERE id = $1', [route])).rowCount;
@@ -82,23 +101,51 @@ export function commu({ pool, send, tooMany, ipOf, secret, adminKey }) {
         faits: Object.fromEntries(F.rows.map(r => [r.route, r.n])), notes: Object.fromEntries(T.rows.map(r => [r.route, r.l])),
         moi: me ? { id: me, jaime: J.rows.map(r => r.route), suivis: S.rows.map(r => r.cible) } : null };
     },
-    async '/membres/inscription'(req, b) {
+    async '/cle/options'(req, b) {  // avec un pseudo : options de création d'une clé ; sans : options de connexion
+      if (tooMany(ipOf(req), 'cle:', 60)) return [429, 'trop de requêtes'];
+      const r = rp(req); if (!r) return [400, 'origine inconnue'];
+      let o;
+      if (b.pseudo !== undefined) {
+        if (!pseudoOk(b.pseudo)) return [400, 'requête invalide'];
+        if ((await pool.query('SELECT 1 FROM membres WHERE cle_pseudo = $1', [clePseudo(b.pseudo)])).rowCount) return [409, 'pseudo pris'];
+        o = await generateRegistrationOptions({ rpName: 'Départ', rpID: r.expectedRPID, userName: b.pseudo.trim(), attestationType: 'none',
+          authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' } });
+      } else o = await generateAuthenticationOptions({ rpID: r.expectedRPID, userVerification: 'preferred' });
+      defis.set(o.challenge, Date.now() + 300e3); return o;
+    },
+    async '/membres/inscription'(req, b) {  // avec une clé d'accès (b.cle) ou 6 mots (b.code)
       if (tooMany(ipOf(req), 'inscr:', 10)) return [429, 'trop de requêtes'];
-      const code = normCode(b.code || ''), id = String(b.id || '');
-      if (!/^u[a-z0-9]{6,30}$/.test(id) || !code || !pseudoOk(b.pseudo)) return [400, 'requête invalide'];
-      const sel = crypto.randomBytes(16).toString('hex');
+      const code = b.cle ? null : normCode(b.code || ''), id = String(b.id || '');
+      if (!/^u[a-z0-9]{6,30}$/.test(id) || !(code || b.cle) || !pseudoOk(b.pseudo)) return [400, 'requête invalide'];
+      let cred = null;
+      if (b.cle) {
+        const r = rp(req); if (!r) return [400, 'origine inconnue'];
+        try { const v = await verifyRegistrationResponse({ response: b.cle, expectedChallenge: defiOk, ...r, requireUserVerification: false }); cred = v.verified && v.registrationInfo.credential; } catch (e) {}
+        if (!cred) return [403, 'clé refusée'];
+      }
+      const sel = code && crypto.randomBytes(16).toString('hex'), m = [id, b.pseudo.trim(), clePseudo(b.pseudo), code && await hash(code, sel), sel, profil(b.profil || {}), mois(Date.now())];
+      const ins = 'INSERT INTO membres (id, pseudo, cle_pseudo, empreinte, sel, profil, depuis) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id';
       try {
-        await pool.query('INSERT INTO membres (id, pseudo, cle_pseudo, empreinte, sel, profil, depuis) VALUES ($1, $2, $3, $4, $5, $6, $7)',
-          [id, b.pseudo.trim(), clePseudo(b.pseudo), await hash(code, sel), sel, profil(b.profil || {}), mois(Date.now())]);
+        if (cred) await pool.query(`WITH m AS (${ins}) INSERT INTO cles (id, membre, cle, compteur) SELECT $8, id, $9, $10 FROM m`, [...m, cred.id, Buffer.from(cred.publicKey).toString('base64url'), cred.counter]);
+        else await pool.query(ins, m);
       } catch (e) { if (e.code === '23505') return [409, /cle_pseudo/.test(e.constraint) ? 'pseudo pris' : 'id pris']; throw e; }
-      return { ok: true };
+      return cred ? { ok: true, jeton: jeton(id) } : { ok: true };
+    },
+    async '/cle/connexion'(req, b) {
+      if (failedTooOften(req)) return [429, 'trop d\'essais, réessaie dans une heure'];
+      const r = rp(req), c = r && b.cle && typeof b.cle.id === 'string' && (await pool.query('SELECT id, membre, cle, compteur FROM cles WHERE id = $1', [b.cle.id])).rows[0];
+      let v = null;
+      if (c) try { v = await verifyAuthenticationResponse({ response: b.cle, expectedChallenge: defiOk, ...r, requireUserVerification: false,
+        credential: { id: c.id, publicKey: Buffer.from(c.cle, 'base64url'), counter: +c.compteur } }); } catch (e) {}
+      if (!v || !v.verified) { fail(req); return [403, 'clé inconnue ou refusée']; }
+      await pool.query('UPDATE cles SET compteur = $2 WHERE id = $1', [c.id, v.authenticationInfo.newCounter]);
+      return { id: c.membre, jeton: jeton(c.membre), profil: await moi(c.membre) };
     },
     async '/membres/connexion'(req, b) {
       if (failedTooOften(req)) return [429, 'trop d\'essais, réessaie dans une heure'];
       const me = await who(req, { pseudo: b.pseudo, code: b.code });
       if (!me) return [403, 'pseudo ou mots incorrects'];
-      const { rows } = await pool.query('SELECT id, pseudo, profil, depuis FROM membres WHERE id = $1', [me]);
-      return { id: me, profil: { pseudo: rows[0].pseudo, ...rows[0].profil, since: +rows[0].depuis } };
+      return { id: me, profil: await moi(me) };
     },
     async '/membres/profil'(req, b, me) {
       const p = profil(b.profil || {});

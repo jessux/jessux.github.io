@@ -1,1 +1,1 @@
-{ "name": "depart-api", "private": true, "type": "module", "dependencies": { "pg": "^8.13.1" } }
+{ "name": "depart-api", "private": true, "type": "module", "dependencies": { "@simplewebauthn/server": "^13.3.3", "pg": "^8.13.1" } }

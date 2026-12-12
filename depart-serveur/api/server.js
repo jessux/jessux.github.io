@@ -66,7 +66,7 @@ function valid(t) {
 }
 
 const ipOf = req => req.headers['x-forwarded-for'] || req.socket.remoteAddress;
-const community = commu({ pool, send, tooMany, ipOf, secret: process.env.COMMU_SECRET, adminKey: process.env.ADMIN_KEY });
+const community = commu({ pool, send, tooMany, ipOf, secret: process.env.COMMU_SECRET, adminKey: process.env.ADMIN_KEY, origins: ORIGINS });
 await pool.query(MIGRATION);  // tables de la communauté (schema.sql ne s'applique qu'à la création de la base)
 
 http.createServer(async (req, res) => {
