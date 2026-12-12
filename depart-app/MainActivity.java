@@ -10,6 +10,8 @@ import android.os.Bundle;
 import android.widget.Toast;
 import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
+import androidx.webkit.WebSettingsCompat;
+import androidx.webkit.WebViewFeature;
 import com.getcapacitor.BridgeActivity;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -24,12 +26,16 @@ public class MainActivity extends BridgeActivity {
     /** Chaque version publie ici depart.apk et version.txt (son versionCode). */
     private static final String REL = "https://github.com/jessux/jessux.github.io/releases/latest/download/";
 
+    @android.annotation.SuppressLint({"RequiresFeature", "UnsafeOptInUsageError"})
     @Override
     public void onCreate(Bundle state) {
         super.onCreate(state);
         EdgeToEdge.enable(this);  // Capacitor 9 : obligatoire ; la page reste entre les barres (pas de viewport-fit=cover)
         // ponytail: ignore la taille de police d'Android (sinon tout est zoomé à 130 %+) ; remettre un plafond (ex. 115) si on veut la respecter un peu
         getBridge().getWebView().getSettings().setTextZoom(100);
+        // clés d'accès (passkeys) dans la page : le lien appli ↔ jessux.github.io est prouvé par /.well-known/assetlinks.json (empreinte du certificat de l'APK)
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_AUTHENTICATION))
+            WebSettingsCompat.setWebAuthenticationSupport(getBridge().getWebView().getSettings(), WebSettingsCompat.WEB_AUTHENTICATION_SUPPORT_FOR_APP);
         // bouton retour : le site revient à sa page précédente (departBack) ; il ne ferme l'appli que depuis l'accueil
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() {

@@ -1,0 +1,5 @@
+[{
+  "relation": ["delegate_permission/common.get_login_creds"],
+  "target": { "namespace": "android_app", "package_name": "fr.depart.app",
+    "sha256_cert_fingerprints": ["4F:1D:6A:2B:9F:96:FB:CD:FC:F7:6E:B0:2D:6C:6C:3C:10:F7:52:F6:BB:24:DE:E3:68:97:72:E7:D0:CE:84:E6"] }
+}]

@@ -1,10 +1,12 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Départ – tout supprimer</title>
-<style>body{margin:0;font:16px system-ui;background:#F3F1EC;color:#12161C;display:flex;justify-content:center;padding:24px}main{max-width:460px;width:100%}h1{font-size:28px}label{display:block;margin:14px 0 4px;font-weight:600}input,textarea{width:100%;box-sizing:border-box;padding:12px;border:1px solid #ccc;border-radius:10px;font:inherit}button{margin-top:16px;width:100%;padding:14px;border:0;border-radius:12px;background:#C0392B;color:#fff;font:inherit;font-weight:700}#msg{margin-top:14px}</style></head>
+<style>body{margin:0;font:16px system-ui;background:#F3F1EC;color:#12161C;display:flex;justify-content:center;padding:24px}main{max-width:460px;width:100%}h1{font-size:28px}label{display:block;margin:14px 0 4px;font-weight:600}input,textarea{width:100%;box-sizing:border-box;padding:12px;border:1px solid #ccc;border-radius:10px;font:inherit}button{margin-top:16px;cursor:pointer;width:100%;padding:14px;border:0;border-radius:12px;background:#C0392B;color:#fff;font:inherit;font-weight:700}#msg{margin-top:14px}</style></head>
 <body><main>
 <h1>Départ<span style="color:#E8501A">.</span> Tout supprimer</h1>
-<p>Efface tout de suite et pour de bon ton pseudo, tes parcours publiés, tes J'aime et tes abonnements. Ton pseudo redevient libre. Il te faut ton pseudo et tes 6 mots.</p>
+<p>Efface tout de suite et pour de bon ton pseudo, tes parcours publiés, tes J'aime et tes abonnements. Ton pseudo redevient libre. Il te faut ta clé d'accès, ou ton pseudo et tes 6 mots.</p>
+<button id="k" type="button">Tout supprimer avec ma clé d'accès</button>
+<p style="margin:22px 0 0"><b>Ou avec mes 6 mots</b></p>
 <form id="f"><label for="p">Pseudo</label><input id="p" required maxlength="20" autocomplete="username">
 <label for="w">Les 6 mots</label><textarea id="w" required rows="2" autocapitalize="none" spellcheck="false"></textarea>
 <button>Tout supprimer définitivement</button></form>
@@ -12,12 +14,23 @@
 </main>
 <script>
 // même serveur que l'appli : adresse lue dans index.html (TRACES_URL), pour ne pas la recopier
-document.getElementById('f').onsubmit = async e => {
-  e.preventDefault(); const msg = document.getElementById('msg'); msg.textContent = 'Suppression…';
+const msg = document.getElementById('msg');
+const api = async () => (await (await fetch('index.html', { cache: 'no-store' })).text()).match(/const TRACES_URL = '([^']*)\/traces'/)[1];
+const post = async (u, path, body) => { const r = await fetch(u + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); return [r.status, await r.json().catch(() => ({}))]; };
+const say = s => msg.textContent = s === 200 ? 'C\'est fait : tout est supprimé.' : s === 403 ? 'Refusé : identifiants incorrects.' : s === 429 ? 'Trop d\'essais : réessaie dans une heure.' : 'Erreur du serveur, réessaie plus tard.';
+if (!(window.PublicKeyCredential && PublicKeyCredential.parseRequestOptionsFromJSON)) document.getElementById('k').hidden = true;
+document.getElementById('k').onclick = async () => {
+  msg.textContent = 'Suppression…';
   try {
-    const u = (await (await fetch('index.html', { cache: 'no-store' })).text()).match(/const TRACES_URL = '([^']*)\/traces'/)[1];
-    const r = await fetch(u + '/membres/supprimer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ auth: { pseudo: document.getElementById('p').value, code: document.getElementById('w').value } }) });
-    msg.textContent = r.ok ? 'C\'est fait : tout est supprimé.' : r.status === 403 ? 'Pseudo ou mots incorrects.' : r.status === 429 ? 'Trop d\'essais : réessaie dans une heure.' : 'Erreur du serveur, réessaie plus tard.';
-  } catch (x) { msg.textContent = 'Serveur injoignable, réessaie plus tard.'; }
+    const u = await api(), [s1, o] = await post(u, '/cle/options', {}); if (s1 !== 200) return say(s1);
+    const c = await navigator.credentials.get({ publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(o) });
+    const [s2, j] = await post(u, '/cle/connexion', { cle: c.toJSON() }); if (s2 !== 200) return say(s2);
+    say((await post(u, '/membres/supprimer', { auth: { id: j.id, jeton: j.jeton } }))[0]);
+  } catch (x) { msg.textContent = x.name === 'NotAllowedError' ? 'Clé d\'accès annulée.' : 'Serveur injoignable, réessaie plus tard.'; }
+};
+document.getElementById('f').onsubmit = async e => {
+  e.preventDefault(); msg.textContent = 'Suppression…';
+  try { say((await post(await api(), '/membres/supprimer', { auth: { pseudo: document.getElementById('p').value, code: document.getElementById('w').value } }))[0]); }
+  catch (x) { msg.textContent = 'Serveur injoignable, réessaie plus tard.'; }
 };
 </script></body></html>

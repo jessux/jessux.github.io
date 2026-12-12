@@ -28,7 +28,7 @@ button{cursor:pointer}
 <link rel="icon" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="theme-color" content="#12161C">
-<script src="shim.js?v=7"></script>
+<script src="shim.js?v=8"></script>
 </head>
 <body>
 <style>
@@ -1452,10 +1452,13 @@ function shareView() {
 /* ---------- mon profil (édition) ---------- */
 function profileView() {
   const p = (me && pseudos[me]) || {}, d = view.pf || (view.pf = { pseudo: p.pseudo || '', age: p.age || '', bio: p.bio || '', sports: [...(p.sports || [])] });
-  const reg = window.departCommu && departCommu.registered();
+  const reg = window.departCommu && departCommu.registered(), key = window.departCommu && departCommu.cleOk() && !view.useWords;
   if (view.words) return wordsView();
   if (view.recover) return `<button class="btn sm back" data-act="recoverCancel">← Retour</button>
   <h1 style="font-size:28px;margin:4px 0 6px">Retrouver mon pseudo</h1>
+  ${departCommu.cleOk() ? `<div class="card"><b>🔑 Avec ma clé d'accès</b><p class="small mute" style="margin:4px 0 10px">Si tu as créé ton pseudo avec une clé d'accès, elle est déjà sur ce téléphone si tu utilises le même compte Google (ou le même gestionnaire de mots de passe).</p>
+    <button class="btn p wide" data-act="keyLogin" style="min-height:52px">Me connecter avec ma clé d'accès</button></div>
+  <p class="mute" style="margin:16px 0 8px"><b>Ou avec mes 6 mots</b></p>` : ''}
   <p class="mute" style="margin:0 0 16px">Ton pseudo et les 6 mots reçus à l'inscription, dans l'ordre. Majuscules et accents ne comptent pas.</p>
   <div class="card">
     <label class="f">Pseudo<input id="rcP" maxlength="20" autocomplete="username" placeholder="Ex. : Le Grimpeur"></label>
@@ -1468,9 +1471,12 @@ function profileView() {
   return `<button class="btn sm back" data-act="profileBack">← Retour</button>
   <h1 style="font-size:28px;margin:4px 0 6px">${p.pseudo ? 'Modifier mon profil' : 'Bienvenue !'}</h1>
   <p class="mute" style="margin:0 0 16px">Un pseudo suffit. Ni e-mail, ni téléphone, ni mot de passe.</p>
-  ${!reg ? `<div class="card" style="border-color:var(--acc)"><b>🔑 Avant de commencer : prépare de quoi noter 6 mots</b>
+  ${!reg && key ? `<div class="card" style="border-color:var(--acc)"><b>🔑 Une clé d'accès, rien à retenir</b>
+    <p class="small" style="margin:6px 0 10px">En validant, ton téléphone crée une <b>clé d'accès</b>, protégée par ton empreinte, ton visage ou ton code de déverrouillage. Elle te suit sur tes autres appareils grâce à ton gestionnaire de mots de passe (chiffrée : Google ne peut pas la lire). Départ ne reçoit qu'une clé publique, qui ne permet pas de se faire passer pour toi.</p>
+    <button class="btn sm" data-act="recoverOpen">J'ai déjà un pseudo : me connecter</button></div>` : ''}
+  ${!reg && !key ? `<div class="card" style="border-color:var(--acc)"><b>🔑 Avant de commencer : prépare de quoi noter 6 mots</b>
     <p class="small" style="margin:6px 0 10px">Comme il n'y a pas d'e-mail, il n'y a pas de « mot de passe oublié ». En validant, l'appli te donne <b>6 mots</b> : c'est ta seule clé pour retrouver ton pseudo si tu changes de téléphone ou réinstalles l'appli. Note-les sur papier ou dans ton gestionnaire de mots de passe. Perdus, le pseudo est perdu.</p>
-    <button class="btn sm" data-act="recoverOpen">J'ai déjà un pseudo : le retrouver avec mes 6 mots</button></div>` : ''}
+    <button class="btn sm" data-act="recoverOpen">J'ai déjà un pseudo : le retrouver</button></div>` : ''}
   <div class="card">
     <label class="f">Pseudo (3 à 20 caractères)<input id="pfPseudo" maxlength="20" autocomplete="nickname" value="${esc(d.pseudo)}" placeholder="Ex. : Sophie, Le Grimpeur…"></label>
     <label class="f">Âge<input id="pfAge" type="number" inputmode="numeric" min="5" max="110" value="${esc(d.age)}" placeholder="Ex. : 42"></label>
@@ -1478,10 +1484,12 @@ function profileView() {
     <p class="small mute" style="margin:0 0 6px">Mes activités (facultatif) :</p>
     <div class="chips" style="margin-top:0">${SPORTS.map(([k, l]) => `<button type="button" class="chip" data-act="pfSport" data-id="${k}" aria-pressed="${d.sports.includes(k)}">${l}</button>`).join('')}</div>
     <div id="formErr" class="err" hidden></div>
-    <button class="btn p wide" data-act="profileSave" style="min-height:52px">${reg ? 'Enregistrer' : 'Créer mon pseudo et recevoir mes 6 mots'}</button>
+    <button class="btn p wide" data-act="profileSave" style="min-height:52px">${reg ? 'Enregistrer' : key ? 'Créer mon pseudo avec une clé d\'accès' : 'Créer mon pseudo et recevoir mes 6 mots'}</button>
+    ${!reg && departCommu.cleOk() ? `<button class="btn sm" data-act="useWords" style="margin-top:10px">${key ? 'Pas de clé d\'accès ? Utiliser 6 mots à noter' : 'Utiliser plutôt une clé d\'accès'}</button>` : ''}
   </div>
   <p class="small mute">Ton pseudo, ton texte et tes activités sont publics. Ton âge reste sur ce téléphone.</p>
-  ${reg ? `<div class="card"><b>Mes 6 mots</b><p class="small mute" style="margin:4px 0 10px">Ils te permettent de retrouver ton pseudo sur un autre téléphone. Ne les donne à personne.</p><button class="btn sm" data-act="wordsShow">Revoir mes 6 mots</button></div>` : ''}
+  ${reg && departCommu.withKey() ? `<div class="card"><b>🔑 Clé d'accès</b><p class="small mute" style="margin:4px 0 0">Ton pseudo est protégé par une clé d'accès. Sur un autre appareil : « J'ai déjà un pseudo : me connecter ».</p></div>` : ''}
+  ${reg && !departCommu.withKey() ? `<div class="card"><b>Mes 6 mots</b><p class="small mute" style="margin:4px 0 10px">Ils te permettent de retrouver ton pseudo sur un autre téléphone. Ne les donne à personne.</p><button class="btn sm" data-act="wordsShow">Revoir mes 6 mots</button></div>` : ''}
   <div class="card"><b>🏠 Zone privée (domicile)</b>
     <p class="small mute" style="margin:4px 0 10px">Avant chaque publication, ton téléphone retire du tracé tout ce qui passe dans ce cercle. Sa position ne quitte jamais le téléphone, et son centre est décalé au hasard pour qu'on ne puisse pas retrouver ta porte.</p>
     ${z ? `<p class="small" style="margin:0 0 8px">✅ Active · rayon ${nf(z.r)} m</p>` : '<p class="small" style="margin:0 0 8px">Aucune zone pour l\'instant.</p>'}
@@ -1669,6 +1677,9 @@ async function act(a, id, el) {
       if (!(ag >= 5 && ag <= 110)) { fail('Indiquez un âge valide.'); break; }
       const old = pseudos[me] || {}, doc = { pseudo: ps, age: ag, bio: String(d.bio || '').trim().slice(0, 160), sports: d.sports.filter(s => SPORTS.some(x => x[0] === s)), vitrine: old.vitrine || [] };
       const why = e => fail(e && e.status === 409 ? 'Ce pseudo est déjà pris : choisis-en un autre.' : e && e.status === 400 ? 'Pseudo refusé : 3 à 20 lettres ou chiffres.' : e && e.status ? 'Enregistrement refusé.' : 'Serveur injoignable : réessaie dans un moment.');
+      if (window.departCommu && !departCommu.registered() && departCommu.cleOk() && !view.useWords) {  // inscription avec une clé d'accès
+        try { await departCommu.registerKey(ps, doc); view.pf = null; hist = []; toast(`Bienvenue ${ps} !`); go({ name: 'user', id: me }, false); }
+        catch (e) { e.name === 'NotAllowedError' || e.name === 'AbortError' ? fail('Clé d\'accès annulée. Réessaie, ou choisis « Utiliser 6 mots à noter ».') : e.name && !e.status && e.name !== 'TypeError' ? fail('Clé d\'accès impossible sur cet appareil : choisis « Utiliser 6 mots à noter ».') : why(e); } break; }
       if (window.departCommu && !departCommu.registered()) {  // inscription : le serveur crée le pseudo, le téléphone garde les 6 mots
         try { const words = await departCommu.register(ps, doc); const i = Math.floor(Math.random() * 6); view.words = words; view.wordsCheck = [i, (i + 1 + Math.floor(Math.random() * 5)) % 6].sort((a, b) => a - b); view.pf = null; view.redraw = true; render(); window.scrollTo(0, 0); }
         catch (e) { why(e); } break; }
@@ -1681,6 +1692,9 @@ async function act(a, id, el) {
     case 'wordsShow': view.words = departCommu.words(); view.wordsCheck = null; view.redraw = true; render(); window.scrollTo(0, 0); break;
     case 'wordsClose': view.words = null; view.redraw = true; render(); break;
     case 'recoverOpen': keepPf(); view.recover = true; view.redraw = true; render(); break;
+    case 'useWords': keepPf(); view.useWords = !view.useWords; view.redraw = true; render(); break;
+    case 'keyLogin': try { await departCommu.loginKey(); }
+      catch (e) { toast(e.status === 403 ? 'Clé d\'accès inconnue : pseudo supprimé, ou clé créée ailleurs.' : e.status === 429 ? 'Trop d\'essais : réessaie dans une heure.' : e.status || e.name === 'TypeError' ? 'Serveur injoignable : réessaie dans un moment.' : 'Clé d\'accès annulée ou indisponible.'); } break;
     case 'recoverCancel': view.recover = false; view.redraw = true; render(); break;
     case 'recoverGo': { const err = $('#formErr');
       try { await departCommu.recover($('#rcP').value, $('#rcW').value); }

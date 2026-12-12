@@ -7,11 +7,11 @@
   const notify = () => queueMicrotask(() => subs.forEach(f => { try { f(); } catch (e) {} }));
   const snapDoc = (id, data) => ({ id, data: () => JSON.parse(JSON.stringify(data)) });
   /* ---------- communauté : profils, parcours publiés, J'aime, abonnements, signalements sur le serveur (window.API_BASE) ----------
-     Règles de confidentialité décidées avec l'utilisateur (voir depart-serveur/api/commu.js) : un pseudo + 6 mots, rien d'autre.
+     Règles de confidentialité décidées avec l'utilisateur (voir depart-serveur/api/commu.js) : un pseudo + une clé d'accès (ou 6 mots en secours), rien d'autre.
      Restent sur le téléphone : âge, historique des sorties (dates, temps), zone privée. Les « faits » et les notes partent en totaux sans auteur. */
   const API = () => window.API_BASE || '';
   const ls = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} } };
-  const auth = () => { const code = ls.get('depart-code'); return code ? { id: uid, code } : undefined; };
+  const auth = () => { const jeton = ls.get('depart-jeton'), code = ls.get('depart-code'); return jeton ? { id: uid, jeton } : code ? { id: uid, code } : undefined; };
   const adminKey = () => ls.get('depart-admin-key');
   let remote = (() => { try { return JSON.parse(ls.get('depart-commu')); } catch (e) { return null; } })(), mod = null;
   async function call(path, body) {
@@ -80,7 +80,7 @@
       delete store[p]; persist(); fresh({ parcours: R().parcours.filter(x => x.id !== key) });
     } else if (c === 'profiles') {  // « Tout supprimer » : le serveur efface tout, puis le téléphone repart de zéro
       if (auth()) await call('/membres/supprimer', { auth: auth() });
-      for (const k of ['depart-db-v1', 'depart-uid', 'depart-code', 'depart-commu', 'depart-zone']) ls.set(k, null);
+      for (const k of ['depart-db-v1', 'depart-uid', 'depart-code', 'depart-jeton', 'depart-commu', 'depart-zone']) ls.set(k, null);
       setTimeout(() => location.reload(), 600);
     } else if (c === 'likes') { const route = key.slice(3, -(uid.length + 1));
       await call('/jaime', { auth: auth(), route, on: false });
@@ -122,6 +122,22 @@
   window.departCommu = {
     registered: () => !!auth(),
     words: () => (ls.get('depart-code') || '').split(' ').filter(Boolean),
+    // clé d'accès (passkey) : la clé secrète reste dans le téléphone (synchronisée par le gestionnaire de mots de passe), le serveur n'a que la clé publique
+    cleOk: () => !!(window.PublicKeyCredential && PublicKeyCredential.parseCreationOptionsFromJSON && navigator.credentials),
+    withKey: () => !!ls.get('depart-jeton'),
+    async registerKey(pseudo, profil) {
+      const { age, ...rest } = profil;
+      const o = await call('/cle/options', { pseudo });
+      const c = await navigator.credentials.create({ publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(o) });
+      const j = await call('/membres/inscription', { id: uid, pseudo, profil: rest, cle: c.toJSON() });
+      ls.set('depart-jeton', j.jeton); store['private/me'] = { age }; persist(); await refresh();
+    },
+    async loginKey() {
+      const o = await call('/cle/options', {});
+      const c = await navigator.credentials.get({ publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(o) });
+      const j = await call('/cle/connexion', { cle: c.toJSON() });
+      ls.set('depart-uid', j.id); ls.set('depart-jeton', j.jeton); ls.set('depart-code', null); ls.set('depart-commu', null); location.reload();
+    },
     async register(pseudo, profil) {
       const words = Array.from(crypto.getRandomValues(new Uint32Array(6)), n => MOTS[n % MOTS.length]);
       const { age, ...rest } = profil;
@@ -131,7 +147,7 @@
     },
     async recover(pseudo, code) {
       const j = await call('/membres/connexion', { pseudo, code });
-      ls.set('depart-uid', j.id); ls.set('depart-code', String(code).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().split(/[^a-z]+/).filter(Boolean).join(' '));
+      ls.set('depart-uid', j.id); ls.set('depart-jeton', null); ls.set('depart-code', String(code).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().split(/[^a-z]+/).filter(Boolean).join(' '));
       ls.set('depart-commu', null); location.reload();
     }
   };
