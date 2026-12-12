@@ -6,6 +6,8 @@
 // - dates arrondies au mois ; le domicile est retiré du tracé par le téléphone avant l'envoi ;
 // - J'aime, abonnements, signalements, « faits », notes : seuls des totaux (ou des notes sans auteur) sortent ; « qui » est une empreinte HMAC du membre, jamais son id ;
 //   l'historique des sorties (dates, temps) reste sur le téléphone ;
+// - sauvegarde du téléphone (historique, zone privée, réglages) : chiffrée par le téléphone avec une clé que le serveur n'a jamais
+//   (tirée de la clé d'accès via l'extension PRF, ou des 6 mots) ; le serveur ne garde qu'un bloc illisible ;
 // - « Tout supprimer » efface tout de suite et pour de bon.
 import crypto from 'node:crypto';
 import { promisify } from 'node:util';
@@ -26,6 +28,7 @@ CREATE TABLE IF NOT EXISTS faits (route text NOT NULL, qui text NOT NULL, n inte
 CREATE TABLE IF NOT EXISTS notes (route text NOT NULL, qui text NOT NULL, diff smallint NOT NULL, beaute smallint NOT NULL, PRIMARY KEY (route, qui));
 ALTER TABLE membres ALTER empreinte DROP NOT NULL, ALTER sel DROP NOT NULL;  -- membres à clé d'accès : pas de 6 mots
 CREATE TABLE IF NOT EXISTS cles (id text PRIMARY KEY, membre text NOT NULL REFERENCES membres(id) ON DELETE CASCADE, cle text NOT NULL, compteur bigint NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS sauvegardes (membre text PRIMARY KEY REFERENCES membres(id) ON DELETE CASCADE, blob text, mots text, cle text);
 ALTER TABLE jaime DROP CONSTRAINT IF EXISTS jaime_route_fkey;  -- J'aime aussi sur les parcours OSM / officiels (fichiers statiques, pas dans parcours)`;
 
 const mois = t => { const d = new Date(t); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1); };
@@ -88,18 +91,19 @@ export function commu({ pool, send, tooMany, ipOf, secret, adminKey, origins = [
   const routes = {
     async '/communaute'(req, b) {
       const me = b.auth ? await who(req, b.auth) : null;
-      const [M, P, N, J, S, F, T] = await Promise.all([
+      const [M, P, N, J, S, X, F, T] = await Promise.all([
         pool.query('SELECT m.id, m.pseudo, m.profil, m.depuis, (SELECT count(*) FROM suivis s WHERE s.cible = m.id)::int AS abonnes FROM membres m'),
         pool.query('SELECT id, doc FROM parcours'), pool.query('SELECT route, count(*)::int AS n FROM jaime GROUP BY route'),
         me ? pool.query('SELECT route FROM jaime WHERE qui = $1', [qui(me)]) : { rows: [] },
         me ? pool.query('SELECT cible FROM suivis WHERE qui = $1', [qui(me)]) : { rows: [] },
+        me ? pool.query('SELECT m.empreinte IS NOT NULL AS mots, s.blob IS NOT NULL AS sauvegarde FROM membres m LEFT JOIN sauvegardes s ON s.membre = m.id WHERE m.id = $1', [me]) : { rows: [] },
         pool.query('SELECT route, sum(n)::int AS n FROM faits GROUP BY route'),
         pool.query('SELECT route, json_agg(json_build_array(diff, beaute)) AS l FROM notes GROUP BY route')]);
       // ponytail: tout d'un bloc ; paginer / filtrer par zone quand il y aura des milliers de parcours de membres
       return { membres: M.rows.map(m => ({ id: m.id, pseudo: m.pseudo, ...m.profil, since: +m.depuis, abonnes: m.abonnes })),
         parcours: P.rows.map(p => ({ id: p.id, ...p.doc })), jaime: Object.fromEntries(N.rows.map(r => [r.route, r.n])),
         faits: Object.fromEntries(F.rows.map(r => [r.route, r.n])), notes: Object.fromEntries(T.rows.map(r => [r.route, r.l])),
-        moi: me ? { id: me, jaime: J.rows.map(r => r.route), suivis: S.rows.map(r => r.cible) } : null };
+        moi: me ? { id: me, jaime: J.rows.map(r => r.route), suivis: S.rows.map(r => r.cible), ...X.rows[0] } : null };
     },
     async '/cle/options'(req, b) {  // avec un pseudo : options de création d'une clé ; sans : options de connexion
       if (tooMany(ipOf(req), 'cle:', 60)) return [429, 'trop de requêtes'];
@@ -195,6 +199,24 @@ export function commu({ pool, send, tooMany, ipOf, secret, adminKey, origins = [
       await pool.query(b.on ? 'INSERT INTO suivis (cible, qui) SELECT id, $2 FROM membres WHERE id = $1 ON CONFLICT DO NOTHING' : 'DELETE FROM suivis WHERE cible = $1 AND qui = $2', [String(b.cible), qui(me)]);
       return { ok: true };
     },
+    async '/membres/mots'(req, b, me) {  // 6 mots de secours pour un membre à clé d'accès (en ajoute ou les remplace)
+      const code = normCode(b.code || ''); if (!code) return [400, 'requête invalide'];
+      if (!(await pool.query('SELECT 1 FROM cles WHERE membre = $1', [me])).rowCount) return [403, 'réservé aux membres à clé d\'accès'];
+      const sel = crypto.randomBytes(16).toString('hex');
+      await pool.query('UPDATE membres SET empreinte = $2, sel = $3 WHERE id = $1', [me, await hash(code, sel), sel]);
+      return { ok: true };
+    },
+    async '/sauvegarde/lire'(req, b, me) {
+      const { rows } = await pool.query('SELECT blob, mots, cle FROM sauvegardes WHERE membre = $1', [me]);
+      return rows[0] || {};
+    },
+    async '/sauvegarde/ecrire'(req, b, me) {  // blocs chiffrés par le téléphone : on ne vérifie que leur forme et leur taille
+      const ok = (x, max) => x === undefined || (typeof x === 'string' && x.length <= max && /^[A-Za-z0-9_-]+$/.test(x));
+      if (!ok(b.blob, 380e3) || !ok(b.mots, 200) || !ok(b.cle, 200)) return [400, 'requête invalide'];
+      await pool.query(`INSERT INTO sauvegardes (membre, blob, mots, cle) VALUES ($1, $2, $3, $4) ON CONFLICT (membre) DO UPDATE SET
+        blob = coalesce($2, sauvegardes.blob), mots = coalesce($3, sauvegardes.mots), cle = coalesce($4, sauvegardes.cle)`, [me, b.blob ?? null, b.mots ?? null, b.cle ?? null]);
+      return { ok: true };
+    },
     async '/faits'(req, b, me) {  // une sortie faite (+1) ou retirée (-1) ; seul le total par parcours sort
       const route = String(b.route || ''), d = b.d === -1 ? -1 : 1;
       if (d === 1 && !(await routeOk(route))) return [404, 'parcours introuvable'];
@@ -225,7 +247,7 @@ export function commu({ pool, send, tooMany, ipOf, secret, adminKey, origins = [
       return { ok: true };
     } };
   // routes réservées aux membres : le code est vérifié avant d'entrer
-  const members = new Set(['/membres/profil', '/membres/supprimer', '/parcours/publier', '/jaime', '/suivre', '/signaler', '/faits', '/noter']);
+  const members = new Set(['/membres/profil', '/membres/supprimer', '/parcours/publier', '/jaime', '/suivre', '/signaler', '/faits', '/noter', '/membres/mots', '/sauvegarde/lire', '/sauvegarde/ecrire']);
 
   return async function handle(req, res) {
     const f = routes[req.url]; if (!f) return false;
