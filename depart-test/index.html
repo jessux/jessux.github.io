@@ -28,7 +28,7 @@ button{cursor:pointer}
 <link rel="icon" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="theme-color" content="#12161C">
-<script src="shim.js?v=5"></script>
+<script src="shim.js?v=6"></script>
 </head>
 <body>
 <style>
@@ -251,7 +251,8 @@ const pad = n => String(n).padStart(2, '0');
 const todayIso = () => { const t = new Date(); return `${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`; };
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const TRACES_URL = 'https://trees-clinic-industries-shopper.trycloudflare.com/traces'; // ex. 'https://traces.exemple.fr/traces' (serveur : depart-serveur/). Vide = aucun envoi.
-window.BIP_URL = TRACES_URL && TRACES_URL.replace(/\/traces$/, '/bip'); // IA de Bip bip (relais OpenRouter sur le même serveur) ; vide = Bip bip sans IA
+window.BIP_URL = TRACES_URL && TRACES_URL.replace(/\/traces$/, '/bip');
+window.API_BASE = TRACES_URL && TRACES_URL.replace(/\/traces$/, ''); // communauté (pseudos, parcours publiés, J'aime…), même serveur // IA de Bip bip (relais OpenRouter sur le même serveur) ; vide = Bip bip sans IA
 // personnes avec l'appli ouverte : un nombre tiré au hasard à chaque ouverture (jamais enregistré), envoyé chaque minute tant que l'appli est à l'écran
 const PRESENCE_URL = TRACES_URL && TRACES_URL.replace(/\/traces$/, '/presence');
 const meId = Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
@@ -1451,23 +1452,77 @@ function shareView() {
 /* ---------- mon profil (édition) ---------- */
 function profileView() {
   const p = (me && pseudos[me]) || {}, d = view.pf || (view.pf = { pseudo: p.pseudo || '', age: p.age || '', bio: p.bio || '', sports: [...(p.sports || [])] });
+  const reg = window.departCommu && departCommu.registered();
+  if (view.words) return wordsView();
+  if (view.recover) return `<button class="btn sm back" data-act="recoverCancel">← Retour</button>
+  <h1 style="font-size:28px;margin:4px 0 6px">Retrouver mon pseudo</h1>
+  <p class="mute" style="margin:0 0 16px">Ton pseudo et les 6 mots reçus à l'inscription, dans l'ordre. Majuscules et accents ne comptent pas.</p>
+  <div class="card">
+    <label class="f">Pseudo<input id="rcP" maxlength="20" autocomplete="username" placeholder="Ex. : Le Grimpeur"></label>
+    <label class="f">Les 6 mots<textarea id="rcW" style="min-height:70px" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Ex. : velo lune pierre orage miel canal"></textarea></label>
+    <div id="formErr" class="err" hidden></div>
+    <button class="btn p wide" data-act="recoverGo" style="min-height:52px">Retrouver mon pseudo</button>
+  </div>
+  <p class="small mute">Sans les 6 mots, personne ne peut récupérer un pseudo, pas même l'équipe de Départ : il n'existe aucune fiche sur toi.</p>`;
+  const z = zoneGet();
   return `<button class="btn sm back" data-act="profileBack">← Retour</button>
   <h1 style="font-size:28px;margin:4px 0 6px">${p.pseudo ? 'Modifier mon profil' : 'Bienvenue !'}</h1>
-  <p class="mute" style="margin:0 0 16px">Un pseudo et votre âge suffisent. Aucune adresse e-mail n'est demandée.</p>
+  <p class="mute" style="margin:0 0 16px">Un pseudo suffit. Ni e-mail, ni téléphone, ni mot de passe.</p>
+  ${!reg ? `<div class="card" style="border-color:var(--acc)"><b>🔑 Avant de commencer : prépare de quoi noter 6 mots</b>
+    <p class="small" style="margin:6px 0 10px">Comme il n'y a pas d'e-mail, il n'y a pas de « mot de passe oublié ». En validant, l'appli te donne <b>6 mots</b> : c'est ta seule clé pour retrouver ton pseudo si tu changes de téléphone ou réinstalles l'appli. Note-les sur papier ou dans ton gestionnaire de mots de passe. Perdus, le pseudo est perdu.</p>
+    <button class="btn sm" data-act="recoverOpen">J'ai déjà un pseudo : le retrouver avec mes 6 mots</button></div>` : ''}
   <div class="card">
-    <label class="f">Prénom ou pseudo<input id="pfPseudo" maxlength="30" autocomplete="nickname" value="${esc(d.pseudo)}" placeholder="Ex. : Sophie, Le Grimpeur…"></label>
+    <label class="f">Pseudo (3 à 20 caractères)<input id="pfPseudo" maxlength="20" autocomplete="nickname" value="${esc(d.pseudo)}" placeholder="Ex. : Sophie, Le Grimpeur…"></label>
     <label class="f">Âge<input id="pfAge" type="number" inputmode="numeric" min="5" max="110" value="${esc(d.age)}" placeholder="Ex. : 42"></label>
     <label class="f">Quelques mots (facultatif)<textarea id="pfBio" maxlength="160" style="min-height:70px" placeholder="Ex. : Traileur lillois, sorties tôt le matin">${esc(d.bio)}</textarea></label>
     <p class="small mute" style="margin:0 0 6px">Mes activités (facultatif) :</p>
     <div class="chips" style="margin-top:0">${SPORTS.map(([k, l]) => `<button type="button" class="chip" data-act="pfSport" data-id="${k}" aria-pressed="${d.sports.includes(k)}">${l}</button>`).join('')}</div>
     <div id="formErr" class="err" hidden></div>
-    <button class="btn p wide" data-act="profileSave" style="min-height:52px">${p.pseudo ? 'Enregistrer' : 'Commencer'}</button>
+    <button class="btn p wide" data-act="profileSave" style="min-height:52px">${reg ? 'Enregistrer' : 'Créer mon pseudo et recevoir mes 6 mots'}</button>
   </div>
-  <p class="small mute">Votre pseudo, votre texte et vos activités sont publics. Votre âge n'est jamais affiché.</p>
+  <p class="small mute">Ton pseudo, ton texte et tes activités sont publics. Ton âge reste sur ce téléphone.</p>
+  ${reg ? `<div class="card"><b>Mes 6 mots</b><p class="small mute" style="margin:4px 0 10px">Ils te permettent de retrouver ton pseudo sur un autre téléphone. Ne les donne à personne.</p><button class="btn sm" data-act="wordsShow">Revoir mes 6 mots</button></div>` : ''}
+  <div class="card"><b>🏠 Zone privée (domicile)</b>
+    <p class="small mute" style="margin:4px 0 10px">Avant chaque publication, ton téléphone retire du tracé tout ce qui passe dans ce cercle. Sa position ne quitte jamais le téléphone, et son centre est décalé au hasard pour qu'on ne puisse pas retrouver ta porte.</p>
+    ${z ? `<p class="small" style="margin:0 0 8px">✅ Active · rayon ${nf(z.r)} m</p>` : '<p class="small" style="margin:0 0 8px">Aucune zone pour l\'instant.</p>'}
+    <div class="row" style="gap:6px;flex-wrap:wrap">
+      <button class="btn sm" data-act="zoneHere">${z ? 'Déplacer à ma position' : 'Je suis chez moi : la placer ici'}</button>
+      <button class="btn sm" data-act="zoneMap">${view.zoneMap ? 'Fermer la carte' : 'Choisir sur la carte'}</button>
+      ${z ? '<button class="btn sm" data-act="zoneDel">Supprimer la zone</button>' : ''}
+    </div>
+    ${z ? `<p class="small mute" style="margin:10px 0 4px">Rayon :</p><div class="chips" style="margin-top:0">${[500, 800, 1000, 1500, 2000].map(r => `<button type="button" class="chip" data-act="zoneR" data-id="${r}" aria-pressed="${r === z.r}">${nf(r)} m</button>`).join('')}</div>` : ''}
+    ${view.zoneMap ? '<div id="zoneMap" class="map real" style="height:260px;margin-top:10px"></div><p class="small mute">Touche la carte à l\'emplacement de chez toi.</p>' : ''}
+  </div>
   ${TRACES_URL ? `<div class="card"><b>Partage anonyme des traces GPS</b><p class="small mute" style="margin:4px 0 10px">Si vous l'activez, vos sorties suivies en direct sont envoyées sans pseudo ni identifiant, les 300 premiers et derniers mètres supprimés. Elles servent, regroupées avec celles des autres, à aider les collectivités (pistes cyclables, sentiers).</p>
     <button class="btn sm" data-act="traceShare" aria-pressed="${traceShareOn()}">${traceShareOn() ? '✅ Partage activé : clique pour désactiver' : 'Partage désactivé : clique pour activer'}</button></div>` : ''}
-  ${p.pseudo ? `<div class="card"><b>Effacer mon profil</b><p class="small mute" style="margin:4px 0 10px">Supprime votre pseudo, votre âge et votre texte. Vos parcours publiés restent, affichés « Anonyme » ; supprimez-les d'abord si vous le souhaitez.</p>
-    ${view.confirmPf ? '<button class="btn sm" data-act="profileDelYes" style="color:#C0392B;border-color:#C0392B">Confirmer l\'effacement</button> <button class="btn sm" data-act="profileDelNo">Annuler</button>' : '<button class="btn sm" data-act="profileDel">Effacer mon profil</button>'}</div>` : ''}`;
+  ${p.pseudo || reg ? `<div class="card"><b>Tout supprimer</b><p class="small mute" style="margin:4px 0 10px">Efface tout de suite et pour de bon ton pseudo, tes parcours publiés, tes J'aime et tes abonnements, sur le serveur et sur ce téléphone. Ton pseudo redevient libre. Aussi possible depuis le web : jessux.github.io/depart-test/supprimer.html</p>
+    ${view.confirmPf ? '<button class="btn sm" data-act="profileDelYes" style="color:#C0392B;border-color:#C0392B">Oui, tout supprimer définitivement</button> <button class="btn sm" data-act="profileDelNo">Annuler</button>' : '<button class="btn sm" data-act="profileDel">Tout supprimer</button>'}</div>` : ''}`;
+}
+function wordsView() {
+  const w = view.words, chk = view.wordsCheck;
+  return `<h1 style="font-size:28px;margin:4px 0 6px">${chk ? 'Tes 6 mots' : 'Mes 6 mots'}</h1>
+  <p class="mute" style="margin:0 0 16px">${chk ? 'Note-les maintenant, dans l\'ordre. ' : ''}Avec ton pseudo, ils sont la seule façon de le retrouver sur un autre téléphone. Ne les donne à personne : qui les a peut publier à ta place.</p>
+  <div class="card"><ol style="margin:0;padding-left:28px;font-size:22px;line-height:1.7;font-weight:700">${w.map(x => `<li>${esc(x)}</li>`).join('')}</ol>
+    <button class="btn sm" data-act="wordsCopy" style="margin-top:10px">Copier les 6 mots</button></div>
+  ${chk ? `<div class="card"><b>Vérification</b><p class="small mute" style="margin:4px 0 10px">Pour être sûr que tu les as notés, écris le mot n° ${chk[0] + 1} et le mot n° ${chk[1] + 1}.</p>
+    <label class="f">Mot n° ${chk[0] + 1}<input id="wd1" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+    <label class="f">Mot n° ${chk[1] + 1}<input id="wd2" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+    <div id="formErr" class="err" hidden></div>
+    <button class="btn p wide" data-act="wordsOk" style="min-height:52px">C'est noté</button></div>` : '<button class="btn wide" data-act="wordsClose">Fermer</button>'}`;
+}
+/* ---------- zone privée : uniquement sur le téléphone ; centre décalé au hasard (25 à 75 % du rayon), angle et décalage tirés une fois ---------- */
+const zoneGet = () => { try { return JSON.parse(localStorage.getItem('depart-zone')); } catch (e) { return null; } };
+function zonePut(la, lo, r) { const o = zoneGet(), keep = o && r && hav([la, lo], [o.la, o.lo]) < 0.05;
+  localStorage.setItem('depart-zone', JSON.stringify({ la, lo, r: r || (o && o.r) || 800, b: keep ? o.b : Math.random() * 2 * Math.PI, k: keep ? o.k : 0.25 + 0.5 * Math.random() })); }
+function zoneCenter(z) { const d = z.r * z.k / 111320; return [z.la + d * Math.cos(z.b), z.lo + d * Math.sin(z.b) / Math.cos(z.la * Math.PI / 180)]; }
+/** Retire du tracé tous les points dans la zone privée ; renvoie la chaîne de tracé (inchangée sans zone). */
+function zoneTrim(track) { const z = zoneGet(); if (!z || !track) return track; const c = zoneCenter(z);
+  return track.split(';').filter(t => { const a = t.split(',').map(Number); return !(isFinite(a[0]) && hav(c, a) * 1000 < z.r); }).join(';'); }
+function zoneMapDraw() {
+  const el = $('#zoneMap'); if (!el || el.dataset.on || !window.L) return; el.dataset.on = 1;
+  const z = zoneGet(), m = L.map(el).setView(z ? [z.la, z.lo] : here ? [here.lat, here.lng] : [46.6, 2.4], z || here ? 15 : 5); baseMap(m, 19);
+  let mk = null, ci = null; const show = q => { if (!q) return; mk && mk.remove(); ci && ci.remove(); mk = L.marker([q.la, q.lo]).addTo(m); ci = L.circle(zoneCenter(q), { radius: q.r, color: '#E8501A', weight: 2 }).addTo(m); };
+  show(z); m.on('click', e => { zonePut(e.latlng.lat, e.latlng.lng); show(zoneGet()); toast('Zone privée enregistrée sur ce téléphone'); });
 }
 const keepPf = () => { if (!view.pf) return; const a = $('#pfPseudo'), b = $('#pfAge'), c = $('#pfBio'); if (a) view.pf.pseudo = a.value; if (b) view.pf.age = b.value; if (c) view.pf.bio = c.value; };
 
@@ -1520,7 +1575,7 @@ function render() {
   else if (view.name === 'build') { app.innerHTML = buildView(); townResults(); }
   else if (view.name === 'rv') { const rt = routes.find(x => x.id === view.id); app.innerHTML = rt ? routeView(rt) : loaded.routes ? '<div class="card empty">Ce parcours n\'existe plus.</div>' : '<div class="card empty mute">Chargement…</div>'; }
   else if (view.name === 'user') { app.innerHTML = pseudos[view.id] ? userView(view.id) : '<div class="card empty">' + (loaded.profiles ? 'Ce profil n\'existe plus.' : 'Chargement…') + '</div>'; }
-  else if (view.name === 'profile') { if (app.dataset.v !== 'profile' || view.redraw) { app.innerHTML = profileView(); view.redraw = false; } }
+  else if (view.name === 'profile') { if (app.dataset.v !== 'profile' || view.redraw) { app.innerHTML = profileView(); view.redraw = false; } if (view.zoneMap) setTimeout(zoneMapDraw, 0); }
   else if (view.name === 'bip') { if (!(app.dataset.v === 'bip' && (listening || (document.activeElement && document.activeElement.id === 'bipQ')))) app.innerHTML = bipView(); }
   else { app.innerHTML = view.name === 'community' ? communityView() : view.name === 'lib' ? libView() : view.name === 'stats' ? statsView() : view.name === 'share' ? shareView() : view.name === 'live' ? liveView() : listView(); if (view.name === 'lib' && exTab === 'map') bindMap(); }
   app.dataset.v = view.name + (view.id || '');
@@ -1555,9 +1610,19 @@ async function submitRoute(e) {
   if (offMissing(d, err)) return;
   const id = d.id || newId(), old = routes.find(r => r.id === id) || {};
   if (d.id && !isMine(old)) { err.hidden = false; err.textContent = 'Seul le créateur du parcours peut le modifier.'; return; }
+  const doc = routeDoc(d, old);
+  if (doc.track && !zoneGet() && !d.zoneOk) {  // deux de mes parcours partent du même endroit : sans doute de chez moi
+    const st = decode(doc.track)[0], twin = st && routes.some(r => r.id !== id && isMine(r) && r.track && decode(r.track).length && hav(st, decode(r.track)[0]) < 0.3);
+    if (twin) { err.hidden = false; err.innerHTML = 'Tes parcours partent souvent d\'ici. Si c\'est chez toi, crée une zone privée : le début et la fin du tracé autour de chez toi seront retirés avant la publication.<div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><button type="button" class="btn sm p" data-act="zoneSetup">Créer ma zone privée</button><button type="button" class="btn sm" data-act="zoneSkip">Ce n\'est pas chez moi : publier</button></div>'; return; }
+  }
+  if (doc.track && zoneGet()) {  // zone privée : le téléphone retire ces points, le serveur ne voit jamais le tracé complet
+    const t = zoneTrim(doc.track), P = decode(t);
+    if (P.length < 2) { err.hidden = false; err.textContent = 'Ce parcours est entièrement dans ta zone privée : rien à publier.'; return; }
+    if (t !== doc.track) { doc.track = t; doc.distance = Math.round(P.reduce((a, p, i) => i ? a + hav(P[i - 1], p) : 0, 0) * 10) / 10; }
+  }
   busy = true;
-  try { await db.doc('routes/' + id).set(routeDoc(d, old)); busy = false; draft = null; toast(d.id ? 'Parcours mis à jour' : 'Parcours publié : +50 points !'); hist = hist.filter(x => x.name !== 'route' && x.name !== 'build'); go({ name: 'rv', id }, !d.id); }
-  catch (x) { busy = false; err.hidden = false; err.textContent = 'Publication refusée : votre accès ne permet pas de publier.'; }
+  try { await db.doc('routes/' + id).set(doc); busy = false; draft = null; toast(d.id ? 'Parcours mis à jour' : 'Parcours publié : +50 points !'); hist = hist.filter(x => x.name !== 'route' && x.name !== 'build'); go({ name: 'rv', id }, !d.id); }
+  catch (x) { busy = false; err.hidden = false; err.textContent = x && x.message === 'pseudo requis' ? 'Crée d\'abord ton pseudo (menu Profil) pour publier.' : x && x.status ? 'Publication refusée par le serveur.' : 'Serveur injoignable : ton parcours n\'est pas publié, réessaie dans un moment.'; }
 }
 async function readGpx(file) {
   if (!file) return;
@@ -1598,15 +1663,38 @@ async function act(a, id, el) {
     case 'profile': go({ name: 'profile' }); break;
     case 'profileBack': back(); break;
     case 'pfSport': { keepPf(); const s = view.pf.sports; view.pf.sports = s.includes(id) ? s.filter(x => x !== id) : [...s, id]; view.redraw = true; render(); break; }
-    case 'profileSave': { keepPf(); const d = view.pf, ps = String(d.pseudo || '').replace(/\s+/g, ' ').trim().slice(0, 30), ag = Math.round(num(d.age)), err = $('#formErr');
-      if (ps.length < 2) { err.hidden = false; err.textContent = 'Indiquez un prénom ou un pseudo (2 caractères minimum).'; break; }
-      if (!(ag >= 5 && ag <= 110)) { err.hidden = false; err.textContent = 'Indiquez un âge valide.'; break; }
-      const old = pseudos[me] || {};
-      try { await db.doc('profiles/' + me).set({ pseudo: ps, age: ag, bio: String(d.bio || '').trim().slice(0, 160), sports: d.sports.filter(s => SPORTS.some(x => x[0] === s)), since: old.since || old.at || Date.now(), vitrine: old.vitrine || [], at: Date.now() }); toast('Profil enregistré'); const first = !old.pseudo; view.pf = null; if (first) { hist = []; go({ name: 'user', id: me }, false); } else back(); }
-      catch (e) { err.hidden = false; err.textContent = 'Enregistrement refusé.'; } break; }
+    case 'profileSave': { keepPf(); const d = view.pf, ps = String(d.pseudo || '').replace(/\s+/g, ' ').trim(), ag = Math.round(num(d.age)), err = $('#formErr');
+      const fail = t => { err.hidden = false; err.textContent = t; };
+      if (!/^[\p{L}\p{N} _.'-]{3,20}$/u.test(ps)) { fail('Pseudo : 3 à 20 caractères (lettres, chiffres, espaces, - _ . \').'); break; }
+      if (!(ag >= 5 && ag <= 110)) { fail('Indiquez un âge valide.'); break; }
+      const old = pseudos[me] || {}, doc = { pseudo: ps, age: ag, bio: String(d.bio || '').trim().slice(0, 160), sports: d.sports.filter(s => SPORTS.some(x => x[0] === s)), vitrine: old.vitrine || [] };
+      const why = e => fail(e && e.status === 409 ? 'Ce pseudo est déjà pris : choisis-en un autre.' : e && e.status === 400 ? 'Pseudo refusé : 3 à 20 lettres ou chiffres.' : e && e.status ? 'Enregistrement refusé.' : 'Serveur injoignable : réessaie dans un moment.');
+      if (window.departCommu && !departCommu.registered()) {  // inscription : le serveur crée le pseudo, le téléphone garde les 6 mots
+        try { const words = await departCommu.register(ps, doc); const i = Math.floor(Math.random() * 6); view.words = words; view.wordsCheck = [i, (i + 1 + Math.floor(Math.random() * 5)) % 6].sort((a, b) => a - b); view.pf = null; view.redraw = true; render(); window.scrollTo(0, 0); }
+        catch (e) { why(e); } break; }
+      try { await db.doc('profiles/' + me).set({ ...doc, since: old.since || Date.now(), at: Date.now() }); toast('Profil enregistré'); view.pf = null; back(); }
+      catch (e) { why(e); } break; }
+    case 'wordsCopy': try { await navigator.clipboard.writeText(view.words.join(' ')); toast('6 mots copiés : colle-les dans un endroit sûr'); } catch (e) { toast('Copie impossible : recopie-les à la main'); } break;
+    case 'wordsOk': { const n = x => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase(), [i, j] = view.wordsCheck, err = $('#formErr');
+      if (n($('#wd1').value) !== view.words[i] || n($('#wd2').value) !== view.words[j]) { err.hidden = false; err.textContent = 'Ce ne sont pas les bons mots : vérifie ta note.'; break; }
+      view.words = view.wordsCheck = null; hist = []; toast(`Bienvenue ${nm(me)} !`); go({ name: 'user', id: me }, false); break; }
+    case 'wordsShow': view.words = departCommu.words(); view.wordsCheck = null; view.redraw = true; render(); window.scrollTo(0, 0); break;
+    case 'wordsClose': view.words = null; view.redraw = true; render(); break;
+    case 'recoverOpen': keepPf(); view.recover = true; view.redraw = true; render(); break;
+    case 'recoverCancel': view.recover = false; view.redraw = true; render(); break;
+    case 'recoverGo': { const err = $('#formErr');
+      try { await departCommu.recover($('#rcP').value, $('#rcW').value); }
+      catch (e) { err.hidden = false; err.textContent = e.status === 403 ? 'Pseudo ou mots incorrects.' : e.status === 429 ? 'Trop d\'essais : réessaie dans une heure.' : 'Serveur injoignable : réessaie dans un moment.'; } break; }
+    case 'zoneHere': keepPf(); if (!navigator.geolocation) { toast('Position indisponible'); break; }
+      navigator.geolocation.getCurrentPosition(p => { zonePut(p.coords.latitude, p.coords.longitude); toast('Zone privée enregistrée sur ce téléphone'); view.redraw = true; render(); }, () => toast('Position refusée : choisis sur la carte'), { enableHighAccuracy: true, timeout: 15000 }); break;
+    case 'zoneMap': keepPf(); view.zoneMap = !view.zoneMap; view.redraw = true; render(); break;
+    case 'zoneR': { keepPf(); const z = zoneGet(); if (z) { zonePut(z.la, z.lo, +id); view.redraw = true; render(); } break; }
+    case 'zoneSetup': saveDraft(); go({ name: 'profile' }); view.zoneMap = true; view.redraw = true; render(); toast('Place ta zone, puis reviens sur « Créer » : ton parcours t\'attend'); break;
+    case 'zoneSkip': saveDraft(); draft.zoneOk = true; $('#routeForm').requestSubmit(); break;
+    case 'zoneDel': keepPf(); localStorage.removeItem('depart-zone'); toast('Zone privée supprimée'); view.redraw = true; render(); break;
     case 'profileDel': keepPf(); view.confirmPf = true; view.redraw = true; render(); break;
     case 'profileDelNo': keepPf(); view.confirmPf = false; view.redraw = true; render(); break;
-    case 'profileDelYes': try { await db.doc('profiles/' + me).delete(); for (const f of follows.filter(f => f.from === me)) db.doc(`follows/${me}_${f.to}`).delete().catch(() => {}); view.pf = null; hist = []; go({ name: 'list' }, false); toast('Profil effacé'); } catch (e) { toast('Action refusée'); } break;
+    case 'profileDelYes': try { await db.doc('profiles/' + me).delete(); toast('Tout est supprimé'); } catch (e) { toast(e && e.status ? 'Suppression refusée' : 'Serveur injoignable : réessaie dans un moment'); } break;  // le shim vide le téléphone et recharge
     case 'openUser': if (id) go({ name: 'user', id }); break;
     case 'follow': { if (!id || id === me) break; const k = `follows/${me}_${id}`;
       try { if (iFollow(id)) { await db.doc(k).delete(); toast('Abonnement retiré'); } else { await db.doc(k).set({ from: me, to: id, at: Date.now() }); toast(`Vous suivez ${nm(id)}`); } } catch (e) { toast('Action refusée'); } break; }

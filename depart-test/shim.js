@@ -1,22 +1,123 @@
 /* Départ – remplace les services de claude.ai par des équivalents du navigateur.
-   Données : stockées sur l'appareil (localStorage). Prototype de test, sans serveur. */
+   Données : communauté sur le serveur Départ (window.API_BASE) ; le reste sur l'appareil (localStorage). */
 (() => {
   const KEY = 'depart-db-v1', store = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })();
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} };
   const subs = new Set();
   const notify = () => queueMicrotask(() => subs.forEach(f => { try { f(); } catch (e) {} }));
   const snapDoc = (id, data) => ({ id, data: () => JSON.parse(JSON.stringify(data)) });
+  /* ---------- communauté : profils, parcours publiés, J'aime, abonnements, signalements sur le serveur (window.API_BASE) ----------
+     Règles de confidentialité décidées avec l'utilisateur (voir depart-serveur/api/commu.js) : un pseudo + 6 mots, rien d'autre.
+     Restent sur le téléphone : âge, sorties faites (dones), notes (ratings), zone privée. */
+  const API = () => window.API_BASE || '';
+  const ls = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} } };
+  const auth = () => { const code = ls.get('depart-code'); return code ? { id: uid, code } : undefined; };
+  const adminKey = () => ls.get('depart-admin-key');
+  let remote = (() => { try { return JSON.parse(ls.get('depart-commu')); } catch (e) { return null; } })(), mod = null;
+  async function call(path, body) {
+    const r = await fetch(API() + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error(j.erreur || 'refusé'); e.status = r.status; throw e; }
+    return j;
+  }
+  async function refresh() {
+    if (!API()) return;
+    try { remote = await call('/communaute', { auth: auth() }); ls.set('depart-commu', JSON.stringify(remote)); } catch (e) { return; }
+    if (adminKey()) try { mod = await call('/moderation', { cle: adminKey() }); } catch (e) { mod = null; }
+    notify();
+  }
+  setInterval(() => { if (!document.hidden) refresh(); }, 60e3);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+  const R = () => remote || { membres: [], parcours: [], jaime: {}, moi: null };
+  const mine = () => R().moi || { jaime: [], suivis: [] };
+  // vues « à la Firestore » reconstruites depuis le serveur : les J'aime et abonnés des autres sont des totaux, sans auteur
+  const remoteDocs = {
+    routes: () => { const ids = new Set(R().parcours.map(p => p.id));
+      return R().parcours.map(({ id, ...d }) => snapDoc(id, d))
+        .concat(Object.keys(store).filter(k => k.startsWith('routes/') && store[k].createdBy === uid && !ids.has(k.slice(7))).map(k => snapDoc(k.slice(7), store[k]))); },  // anciens parcours restés sur le téléphone : visibles pour soi, publiés au prochain enregistrement
+    profiles: () => R().membres.map(({ id, abonnes, ...m }) => snapDoc(id, id === uid ? { ...m, ...(store['private/me'] || {}) } : m)),
+    likes: () => Object.entries(R().jaime || {}).flatMap(([routeId, n]) => { const my = mine().jaime.includes(routeId);
+      return Array.from({ length: Math.max(0, n - (my ? 1 : 0)) }, (_, i) => snapDoc(`anon${i}_${routeId}`, { routeId, uid: 'anon' })).concat(my ? [snapDoc('me_' + routeId, { routeId, uid })] : []); }),
+    follows: () => R().membres.flatMap(m => { const my = mine().suivis.includes(m.id);
+      return Array.from({ length: Math.max(0, m.abonnes - (my ? 1 : 0)) }, (_, i) => snapDoc(`anon${i}_${m.id}`, { from: 'anon', to: m.id })).concat(my ? [snapDoc(`${uid}_${m.id}`, { from: uid, to: m.id })] : []); }),
+    reports: () => mod ? mod.signalements.flatMap(s => Array.from({ length: s.n }, (_, i) => snapDoc(`anon${i}_${s.route}_${s.motif}`, { r: { [s.route]: { reason: s.motif, at: 0 } } }))) : []
+  };
+  const isRemote = c => API() && remoteDocs[c];
+  const fresh = j => { remote = j ? { ...R(), ...j } : remote; ls.set('depart-commu', JSON.stringify(remote)); notify(); };
+  async function remoteSet(p, v) {
+    const [c, ...rest] = p.split('/'), key = rest.join('/');
+    if (c === 'routes') {
+      const j = await call('/parcours/publier', { auth: auth(), id: key, doc: v });
+      const doc = { id: key, ...v, createdBy: uid, createdAt: j.createdAt, updatedAt: j.updatedAt };
+      delete store[p]; persist(); fresh({ parcours: R().parcours.filter(x => x.id !== key).concat([doc]) });
+    } else if (c === 'profiles') {
+      if (v.age !== undefined) { store['private/me'] = { age: v.age }; persist(); }
+      const { age, at, since, ...profil } = v;
+      await call('/membres/profil', { auth: auth(), profil });
+      fresh({ membres: R().membres.map(m => m.id === uid ? { ...m, ...profil } : m) });
+    } else if (c === 'likes') { const route = key.slice(3, -(uid.length + 1));  // likes/rt_<route>_<uid>
+      await call('/jaime', { auth: auth(), route, on: true });
+      if (!mine().jaime.includes(route)) fresh({ jaime: { ...R().jaime, [route]: (R().jaime[route] || 0) + 1 }, moi: { ...mine(), jaime: [...mine().jaime, route] } });
+    } else if (c === 'follows') { const cible = key.slice(uid.length + 1);
+      await call('/suivre', { auth: auth(), cible, on: true });
+      if (!mine().suivis.includes(cible)) fresh({ membres: R().membres.map(m => m.id === cible ? { ...m, abonnes: m.abonnes + 1 } : m), moi: { ...mine(), suivis: [...mine().suivis, cible] } });
+    } else if (c === 'config' && key === 'mod') {
+      for (const route of Object.keys(v.dismissed || {})) if (!(mod && mod.classes[route])) await call('/moderation/classer', { cle: adminKey(), route });
+      refresh();
+    }
+  }
+  async function remoteDelete(p) {
+    const [c, ...rest] = p.split('/'), key = rest.join('/');
+    if (c === 'routes') {
+      if (R().parcours.some(x => x.id === key)) await call('/parcours/supprimer', adminKey() && !R().parcours.some(x => x.id === key && x.createdBy === uid) ? { cle: adminKey(), id: key } : { auth: auth(), id: key });
+      delete store[p]; persist(); fresh({ parcours: R().parcours.filter(x => x.id !== key) });
+    } else if (c === 'profiles') {  // « Tout supprimer » : le serveur efface tout, puis le téléphone repart de zéro
+      if (auth()) await call('/membres/supprimer', { auth: auth() });
+      for (const k of ['depart-db-v1', 'depart-uid', 'depart-code', 'depart-commu', 'depart-zone']) ls.set(k, null);
+      setTimeout(() => location.reload(), 600);
+    } else if (c === 'likes') { const route = key.slice(3, -(uid.length + 1));
+      await call('/jaime', { auth: auth(), route, on: false });
+      if (mine().jaime.includes(route)) fresh({ jaime: { ...R().jaime, [route]: Math.max(0, (R().jaime[route] || 1) - 1) }, moi: { ...mine(), jaime: mine().jaime.filter(x => x !== route) } });
+    } else if (c === 'follows') { const cible = key.slice(uid.length + 1);
+      await call('/suivre', { auth: auth(), cible, on: false });
+      if (mine().suivis.includes(cible)) fresh({ membres: R().membres.map(m => m.id === cible ? { ...m, abonnes: Math.max(0, m.abonnes - 1) } : m), moi: { ...mine(), suivis: mine().suivis.filter(x => x !== cible) } });
+    }
+  }
   const db = {
     collection(c) {
-      const docs = () => Object.keys(store).filter(k => k.startsWith(c + '/') && !k.slice(c.length + 1).includes('/')).map(k => snapDoc(k.slice(c.length + 1), store[k]));
+      const docs = () => isRemote(c) ? remoteDocs[c]() : Object.keys(store).filter(k => k.startsWith(c + '/') && !k.slice(c.length + 1).includes('/')).map(k => snapDoc(k.slice(c.length + 1), store[k]));
       return { onSnapshot(cb) { const f = () => cb({ docs: docs() }); subs.add(f); f(); return () => subs.delete(f); } };
     },
     doc(p) {
+      const c = p.split('/')[0], remoteW = API() && ['routes', 'profiles', 'likes', 'follows'].includes(c) || (API() && p === 'config/mod');
+      const local = () => p === 'config/mod' && mod ? { dismissed: mod.classes } : store[p];
       return {
-        async set(v) { store[p] = JSON.parse(JSON.stringify(v)); persist(); notify(); },
-        async delete() { delete store[p]; persist(); notify(); },
-        onSnapshot(cb) { const f = () => cb({ exists: p in store, data: () => store[p] && JSON.parse(JSON.stringify(store[p])) }); subs.add(f); f(); return () => subs.delete(f); }
+        async set(v) {
+          if (remoteW) { if (!auth() && c !== 'config') throw new Error('pseudo requis'); return remoteSet(p, JSON.parse(JSON.stringify(v))); }
+          if (API() && c === 'reports' && auth()) for (const [route, x] of Object.entries(v.r || {})) if (!(store[p] && store[p].r && store[p].r[route])) await call('/signaler', { auth: auth(), route, motif: x.reason });
+          store[p] = JSON.parse(JSON.stringify(v)); persist(); notify();
+        },
+        async delete() { if (remoteW) return remoteDelete(p); delete store[p]; persist(); notify(); },
+        onSnapshot(cb) { const f = () => { const d = local(); cb({ exists: d !== undefined, data: () => d && JSON.parse(JSON.stringify(d)) }); }; subs.add(f); f(); return () => subs.delete(f); }
       };
+    }
+  };
+  // inscription et récupération du pseudo (6 mots tirés dans MOTS, 1166 mots : ~61 bits)
+  const MOTS = 'abeille abri abricot acajou accordeon acier adret affiche agate agneau aigle aigrette aiguille ail aile aimant air alcove algue allee alouette alpage amande amarre ambre ambulance ami amiral amphore ananas ancre ane anemone angle anguille animal anis anneau antenne aquarium arbre arbuste arc arche archet ardoise arene argent argile armoire armure arome arpent arrosoir artichaut asperge asphalte atelier atlas atome attelage aube auberge aubergine aulne autel autruche aval avalanche avenue averse avion avocat avoine axe azalee azur babouin bac badge badiane bagage bague baguette baie baignoire balai balcon baleine balise balle ballon bambou banane banc bandeau banjo banquise baobab barbe barge baril barque barrage barriere basalte bassin bastide bateau baton batracien bauge baume bazar bec beffroi beignet belier belvedere benne berceau berger bergerie beton beurre biche bidon bijou bille biscuit bison bivouac blaireau bleuet bobine bocage bocal boeuf bois boisson boite bol bolet bonbon bonnet bord borne bosquet botte bouchon boucle bouee bougie boule bouleau bouquet bourgeon boussole bouteille bouton bouvreuil braise brancard branche bras brasero brebis bretelle bretzel brigantin brin brindille brioche brique brise brochet brosse brouette brouillard brugnon bruine bruyere buche buffle bugle buisson bulle bureau buse butte cabane cabine cacao cactus cadeau cadenas cadran cafe cage cahier caille caillou cairn caisse calanque calcaire calebasse calendrier calice calme camelia camion camomille campanule canal canard canari canne canoe canon canot cantine canyon cape capucine carafe caramel carillon carnet carotte carpe carpette carre carriere carte carton cascade casque casserole cassis castor cave caveau caverne cedre ceinture celeri cendre cerceau cerf cerfeuil cerise cerveau chaise chalet chaloupe chameau chamois champ chandelle chanterelle chapeau charbon chardon chariot chat chataigne chateau chaton chaudron chaume chaussette chemin cheminee chemise chene chenille cheval chevalet chevre chevreuil chicoree chien chiffon chocolat chou choucas chouette ciboulette cidre ciel cierge cigale cigogne cime ciment cirque cirrus citadelle citron citrouille civelle clairiere clairon clarinette clef clematite clementine cloche clocher clou clown cobra coccinelle cochon coffre coin col colibri colline colombe comete compas comptoir concombre condor confiture coq coquelet coquelicot coquille corail corbeau corde cormoran cornemuse cornet corniche corsaire costume coton cotre cou coude couette coulee couleur coupe courge courlis couronne courrier couteau crabe craie cratere crayon crecelle creme crepe cresson crete crevette crique cristal crocodile crocus croissant cube cuillere cuir cuisine cuivre cumin cumulus cygne cypres dague dahlia daim dalle danse dauphin de delta dentelle dentelliere desert desserte dessin diamant digue diligence dindon disque doigt dolmen domino donjon dorade dragon drap drapeau dromadaire dune eau ebene echarpe echelle eclair ecluse ecorce ecran ecrou ecume ecureuil edelweiss edredon eglantine eglise egout elan elephant email embrun encens enclume encre enigme eolienne epee epi epice epicea epinard eponge equerre erable escalier escargot espadon esplanade estrade estuaire etable etage etalon etang etincelle etoile etui eventail fable facteur fagot faisan falaise falot faneur fanfare fanion farine faucon fauteuil fenetre fenil fenouil fer ferme feuillage feuille feutre fiacre ficelle fifre figue figuier filet filon fjord flamant flamme flan fleche fleur fleuve flocon flottille flute foin foire fondue fontaine foret forge fortin fossile fouet fougere foulard four fourche fourmi fourneau fraise framboise fregate frelon frene frise fromage fronton fruit fuchsia fumee furet fusee gabarre galet galette galion garance gargouille garrigue gaufre gave gazelle gazon geai gecko gelee genet geode geyser gibeciere gilet girafe girofle girouette givre glace glaieul gland globe glycine gobelet goeland golfe gomme gondole gong gorge gorille gouache goujon gourde goutte grain graine grange granit grappe gravier grelot grenade grenier grenouille grille grillon griotte grive grotte grue guepard guepe guidon guimauve guitare hache haie halte hamac hameau hamster hangar hanneton harfang harpe hautbois herbe hermine heron hetre hibou hirondelle homard horloge hotte houblon houx hublot huile huitre hutte hysope ibis icone igloo iguane ile iris isard ivoire jacinthe jade jaguar jambon jardin jarre jasmin javelot jet jeton jonc jonquille joue jouet journal jujube jument jungle jupe jus kayak kiwi koala lac lacet lagune laine lait laitier laitue lama lamaneur lampe lampion lance landau lande langouste lanterne lanterneau lapereau lapin larme laurier lavande lavoir lecon legume lentille lezard liane lievre lilas limace lime limon lin linge lion liseron lisiere lit livre loge loriot loup loupe loutre lucarne luciole lune lutin lynx lyre macaron madeleine magnolia maillot main mainate maison malle mammouth manche manchot mandarine manege mangrove mangue manteau marais marbre marche mare marelle marjolaine marmotte marron mars martinet mascotte masque massif mat matelas matelot matin mazurka meandre meche medaille megalithe melon menthe mer merisier merlan merle mesange meteo meteore meule micocoulier miel miette milan millet mimosa minaret minute mirabelle miroir mollet montagne monument moraine morille mortier mosaique moto mouche mouette moufle moulin moulinet mousse moustique mouton muguet mule mur mure muret muscade musee myrtille nacre nappe narcisse nautile navet navire nectar nectarine neige nenuphar nid noisetier noisette noix noria nougat nuage nuit oasis obelisque ocean ocre oeillet oeuf oie oignon oiseau olive ombre ombrelle once ongle opale or orage orange orchidee oreille orge orgue oriel origan orme orque ortie os otarie ouragan ours oursin outil ovale pagaie pagode paille pain palais palmeraie palmier palourde pamplemousse panache panda panier panneau panthere pantoufle paon papillon papyrus paquebot parapluie parasol parc parfum passerelle passiflore pastel pastenague pastille patate pate patin paturage paume pavot peche pedale peigne pelican pelle pelote pelouse pendule peniche perche perdrix pergola perle perron perroquet persil pervenche petale peuplier phare phoque piano pic pie pieuvre pigeon pin pinceau pingouin pioche piolet pipe piquet piscine pistache piste pistil piton pivert placard plage plaine plancton planete plante platane plateau platine plomb plongeon pluie plume pneu poele poire poireau pois poisson poivre poivrier poivron polder pollen pomme pompe poney pont porphyre portail porte portique potager potiron pouce poule poulpe poupee poussin prairie primevere prune puffin puits pull puma punaise pupitre pyramide quai quartz quetsche quille quinoa rabot racine radeau radis rail rainette raisin rame rameau rampe ramure rasoir rateau raton ravin rayon recif refuge reglisse reinette remorque renard renne renoncule requin reseau rhubarbe rigole risotto riviere riz robe roche rocher roitelet romarin ronce rondelle rondin roseau rosee rossignol roue rouleau roulotte route ruban ruche ruisseau sable sabot sabre sac safran salade salamandre salicorne sandale sanglier sapin sardine sarment sarriette satin sauge saule saumon sauterelle savane savon scarabee scie scooter seau seigle sel selle semaine sentier sequoia serac serpent serre sifflet signal silex sillon singe sirop ski sol soleil sommet sorbet sorgho souche soucoupe soufflet source souris sphinx spirale stade stalactite statue steppe sucre sureau table tableau tablier tache taille talus tamaris tambour tamis tanche tandem tapis tarte tartine taupe taureau taverne temple tenaille tente terrasse terre terril tetras theiere thermos thon thym tigre tilleul timbre tipi tiroir tisane toile toit tomate tonneau tonnelle topaze torche torrent tortue toucan toupie tour tourbe tourelle tournesol tourteau toutou train traineau trapeze trefle treille tremplin tresor tribune tricot troene trombone trompette tronc trotteur trottoir truite tuba tuile tulipe tumulus tunnel turban usine vache vague valeriane valise vallee vanille vapeur vasque veau velo velours vent ventre verger vernis verre verveine veste vestiaire viaduc vigie vigne village violette violon vipere vitrail vitrine voile volcan volet voyage wagon yaourt zebre zeste'.split(' ');
+  window.departCommu = {
+    registered: () => !!auth(),
+    words: () => (ls.get('depart-code') || '').split(' ').filter(Boolean),
+    async register(pseudo, profil) {
+      const words = Array.from(crypto.getRandomValues(new Uint32Array(6)), n => MOTS[n % MOTS.length]);
+      const { age, ...rest } = profil;
+      await call('/membres/inscription', { id: uid, pseudo, code: words.join(' '), profil: rest });
+      ls.set('depart-code', words.join(' ')); store['private/me'] = { age }; persist();
+      await refresh(); return words;
+    },
+    async recover(pseudo, code) {
+      const j = await call('/membres/connexion', { pseudo, code });
+      ls.set('depart-uid', j.id); ls.set('depart-code', String(code).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().split(/[^a-z]+/).filter(Boolean).join(' '));
+      ls.set('depart-commu', null); location.reload();
     }
   };
   // ponytail: plus de parcours d'exemple (remplacés par les itinéraires OpenStreetMap) ; on retire ceux déjà installés
@@ -26,9 +127,10 @@
     store.__seeded = 3; persist(); notify();
   })();
 
-  try { const a = new URLSearchParams(location.search).get('admin'); if (a === '1') localStorage.setItem('depart-admin', '1'); if (a === '0') localStorage.removeItem('depart-admin'); } catch (e) {}
+  // modération : ?admin=<clé ADMIN_KEY du serveur> une fois sur le téléphone de l'admin ; ?admin=0 pour l'oublier
+  try { const a = new URLSearchParams(location.search).get('admin'); if (a === '0') localStorage.removeItem('depart-admin-key'); else if (a) localStorage.setItem('depart-admin-key', a); } catch (e) {}
   let uid; try { uid = localStorage.getItem('depart-uid'); if (!uid) { uid = 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); localStorage.setItem('depart-uid', uid); } } catch (e) { uid = 'invite'; }
-  const user = { id: async () => uid, canEdit: async () => { try { return localStorage.getItem('depart-admin') === '1'; } catch (e) { return false; } }, can: async () => true };
+  const user = { id: async () => uid, canEdit: async () => !!adminKey(), can: async () => true };
 
   const downloads = { async save({ filename, data }) { const b = data instanceof Blob ? data : new Blob([data], { type: /\.svg$/.test(filename) ? 'image/svg+xml' : 'application/gpx+xml' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); } };
 
@@ -216,6 +318,6 @@
   };
   downloads.save = (orig => async o => { const b = o.data instanceof Blob ? o.data : new Blob([o.data]); if (await window.__shareFile(new File([b], o.filename), o.filename).catch(() => false)) return; return orig(o); })(downloads.save);
 
-  const services = { db: async () => { await seeded; return db; }, user: async () => user, downloads: async () => downloads, dictation: async () => P && P.SpeechRecognition ? makeNativeDictation() : makeDictation(), tts: async () => makeTts(), sample: async () => aiBip };
+  const services = { db: async () => { await seeded; await refresh(); return db; }, user: async () => user, downloads: async () => downloads, dictation: async () => P && P.SpeechRecognition ? makeNativeDictation() : makeDictation(), tts: async () => makeTts(), sample: async () => aiBip };
   window.claude = { use: n => services[n] ? services[n]() : Promise.reject(new Error('indisponible')) };
 })();

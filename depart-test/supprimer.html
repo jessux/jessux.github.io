@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Départ – tout supprimer</title>
+<style>body{margin:0;font:16px system-ui;background:#F3F1EC;color:#12161C;display:flex;justify-content:center;padding:24px}main{max-width:460px;width:100%}h1{font-size:28px}label{display:block;margin:14px 0 4px;font-weight:600}input,textarea{width:100%;box-sizing:border-box;padding:12px;border:1px solid #ccc;border-radius:10px;font:inherit}button{margin-top:16px;width:100%;padding:14px;border:0;border-radius:12px;background:#C0392B;color:#fff;font:inherit;font-weight:700}#msg{margin-top:14px}</style></head>
+<body><main>
+<h1>Départ<span style="color:#E8501A">.</span> Tout supprimer</h1>
+<p>Efface tout de suite et pour de bon ton pseudo, tes parcours publiés, tes J'aime et tes abonnements. Ton pseudo redevient libre. Il te faut ton pseudo et tes 6 mots.</p>
+<form id="f"><label for="p">Pseudo</label><input id="p" required maxlength="20" autocomplete="username">
+<label for="w">Les 6 mots</label><textarea id="w" required rows="2" autocapitalize="none" spellcheck="false"></textarea>
+<button>Tout supprimer définitivement</button></form>
+<p id="msg" role="status"></p>
+</main>
+<script>
+// même serveur que l'appli : adresse lue dans index.html (TRACES_URL), pour ne pas la recopier
+document.getElementById('f').onsubmit = async e => {
+  e.preventDefault(); const msg = document.getElementById('msg'); msg.textContent = 'Suppression…';
+  try {
+    const u = (await (await fetch('index.html', { cache: 'no-store' })).text()).match(/const TRACES_URL = '([^']*)\/traces'/)[1];
+    const r = await fetch(u + '/membres/supprimer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ auth: { pseudo: document.getElementById('p').value, code: document.getElementById('w').value } }) });
+    msg.textContent = r.ok ? 'C\'est fait : tout est supprimé.' : r.status === 403 ? 'Pseudo ou mots incorrects.' : r.status === 429 ? 'Trop d\'essais : réessaie dans une heure.' : 'Erreur du serveur, réessaie plus tard.';
+  } catch (x) { msg.textContent = 'Serveur injoignable, réessaie plus tard.'; }
+};
+</script></body></html>
