@@ -28,7 +28,7 @@ button{cursor:pointer}
 <link rel="icon" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="theme-color" content="#12161C">
-<script src="shim.js?v=8"></script>
+<script src="shim.js?v=9"></script>
 </head>
 <body>
 <style>
@@ -1452,7 +1452,7 @@ function shareView() {
 /* ---------- mon profil (édition) ---------- */
 function profileView() {
   const p = (me && pseudos[me]) || {}, d = view.pf || (view.pf = { pseudo: p.pseudo || '', age: p.age || '', bio: p.bio || '', sports: [...(p.sports || [])] });
-  const reg = window.departCommu && departCommu.registered(), key = window.departCommu && departCommu.cleOk() && !view.useWords;
+  const reg = window.departCommu && departCommu.registered(), key = window.departCommu && departCommu.cleOk() && !view.useWords, bk = window.departCommu ? departCommu.backup() : {};
   if (view.words) return wordsView();
   if (view.recover) return `<button class="btn sm back" data-act="recoverCancel">← Retour</button>
   <h1 style="font-size:28px;margin:4px 0 6px">Retrouver mon pseudo</h1>
@@ -1488,7 +1488,16 @@ function profileView() {
     ${!reg && departCommu.cleOk() ? `<button class="btn sm" data-act="useWords" style="margin-top:10px">${key ? 'Pas de clé d\'accès ? Utiliser 6 mots à noter' : 'Utiliser plutôt une clé d\'accès'}</button>` : ''}
   </div>
   <p class="small mute">Ton pseudo, ton texte et tes activités sont publics. Ton âge reste sur ce téléphone.</p>
-  ${reg && departCommu.withKey() ? `<div class="card"><b>🔑 Clé d'accès</b><p class="small mute" style="margin:4px 0 0">Ton pseudo est protégé par une clé d'accès. Sur un autre appareil : « J'ai déjà un pseudo : me connecter ».</p></div>` : ''}
+  ${reg && departCommu.withKey() ? `<div class="card"><b>🔑 Clé d'accès</b><p class="small mute" style="margin:4px 0 10px">Ton pseudo est protégé par une clé d'accès. Sur un autre appareil : « J'ai déjà un pseudo : me connecter ».</p>
+    ${bk.mots ? '<p class="small" style="margin:0 0 8px">✅ 6 mots de secours enregistrés.</p>' : '<p class="small" style="margin:0 0 8px">Ajoute <b>6 mots de secours</b> : sans eux, tu perds ton pseudo si tu n\'as plus accès à ta clé (passage sur iPhone, compte Google perdu).</p>'}
+    <button class="btn sm" data-act="wordsAdd">${bk.mots ? 'Remplacer mes 6 mots de secours' : 'Ajouter 6 mots de secours'}</button></div>` : ''}
+  ${reg ? `<div class="card"><b>💾 Sauvegarde chiffrée</b>
+    <p class="small mute" style="margin:4px 0 10px">Ton historique de sorties, tes notes, ta zone privée et tes réglages sont chiffrés par ce téléphone avant d'être envoyés : le serveur garde un bloc qu'il ne peut pas lire. Sur un nouveau téléphone, tout revient quand tu retrouves ton pseudo.</p>
+    ${bk.on ? '<p class="small" style="margin:0 0 8px">✅ Active sur ce téléphone.</p><button class="btn sm" data-act="bkNow">Sauvegarder maintenant</button>'
+      : bk.exists ? `<p class="small" style="margin:0 0 8px">Une sauvegarde de ton ancien téléphone t'attend.</p>
+        ${departCommu.withKey() ? '<button class="btn sm" data-act="bkKey">La restaurer avec ma clé d\'accès</button>' : ''}
+        ${bk.mots || !departCommu.withKey() ? `<label class="f" style="margin-top:10px">Mes 6 mots${departCommu.withKey() ? ' de secours' : ''}<textarea id="bkW" style="min-height:60px" autocomplete="off" autocapitalize="none" spellcheck="false"></textarea></label><button class="btn sm" data-act="bkWords">La restaurer avec mes 6 mots</button>` : ''}`
+      : departCommu.withKey() ? '<p class="small" style="margin:0 0 8px">Pas encore active.</p><button class="btn sm" data-act="bkKey">L\'activer avec ma clé d\'accès</button>' : '<p class="small" style="margin:0">Activation en cours…</p>'}</div>` : ''}
   ${reg && !departCommu.withKey() ? `<div class="card"><b>Mes 6 mots</b><p class="small mute" style="margin:4px 0 10px">Ils te permettent de retrouver ton pseudo sur un autre téléphone. Ne les donne à personne.</p><button class="btn sm" data-act="wordsShow">Revoir mes 6 mots</button></div>` : ''}
   <div class="card"><b>🏠 Zone privée (domicile)</b>
     <p class="small mute" style="margin:4px 0 10px">Avant chaque publication, ton téléphone retire du tracé tout ce qui passe dans ce cercle. Sa position ne quitte jamais le téléphone, et son centre est décalé au hasard pour qu'on ne puisse pas retrouver ta porte.</p>
@@ -1692,6 +1701,13 @@ async function act(a, id, el) {
     case 'wordsShow': view.words = departCommu.words(); view.wordsCheck = null; view.redraw = true; render(); window.scrollTo(0, 0); break;
     case 'wordsClose': view.words = null; view.redraw = true; render(); break;
     case 'recoverOpen': keepPf(); view.recover = true; view.redraw = true; render(); break;
+    case 'wordsAdd': try { const w = departCommu.newWords(); await departCommu.setWords(w); const i = Math.floor(Math.random() * 6); view.words = w; view.wordsCheck = [i, (i + 1 + Math.floor(Math.random() * 5)) % 6].sort((a, b) => a - b); view.redraw = true; render(); window.scrollTo(0, 0); }
+      catch (e) { toast(e.status ? 'Refusé par le serveur.' : 'Serveur injoignable : réessaie dans un moment.'); } break;
+    case 'bkNow': await departCommu.backupNow(); toast('Sauvegarde chiffrée envoyée'); break;
+    case 'bkKey': try { toast(await departCommu.backupKey() ? 'Sauvegarde chiffrée active' : 'Cette clé ne peut pas ouvrir la sauvegarde existante : essaie avec tes 6 mots.'); view.redraw = true; render(); }
+      catch (e) { toast(e.name === 'NoPrf' ? 'Cet appareil ne sait pas chiffrer avec la clé d\'accès : ajoute 6 mots de secours, ils protégeront la sauvegarde.' : e.name === 'OtherAccount' ? 'Cette clé correspond à un autre pseudo.' : e.name === 'NotAllowedError' ? 'Clé d\'accès annulée.' : 'Serveur injoignable : réessaie dans un moment.'); } break;
+    case 'bkWords': try { const ok = await departCommu.restoreWords($('#bkW').value); toast(ok ? 'Sauvegarde restaurée' : 'Ce ne sont pas les bons mots.'); if (ok) { view.redraw = true; render(); } }
+      catch (e) { toast('Serveur injoignable : réessaie dans un moment.'); } break;
     case 'useWords': keepPf(); view.useWords = !view.useWords; view.redraw = true; render(); break;
     case 'keyLogin': try { await departCommu.loginKey(); }
       catch (e) { toast(e.status === 403 ? 'Clé d\'accès inconnue : pseudo supprimé, ou clé créée ailleurs.' : e.status === 429 ? 'Trop d\'essais : réessaie dans une heure.' : e.status || e.name === 'TypeError' ? 'Serveur injoignable : réessaie dans un moment.' : 'Clé d\'accès annulée ou indisponible.'); } break;

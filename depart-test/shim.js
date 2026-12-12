@@ -25,6 +25,7 @@
     try { remote = await call('/communaute', { auth: auth() }); ls.set('depart-commu', JSON.stringify(remote)); } catch (e) { return; }
     if (adminKey()) try { mod = await call('/moderation', { cle: adminKey() }); } catch (e) { mod = null; }
     notify();
+    bkAuto();
   }
   setInterval(() => { if (!document.hidden) refresh(); }, 60e3);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
@@ -80,7 +81,7 @@
       delete store[p]; persist(); fresh({ parcours: R().parcours.filter(x => x.id !== key) });
     } else if (c === 'profiles') {  // « Tout supprimer » : le serveur efface tout, puis le téléphone repart de zéro
       if (auth()) await call('/membres/supprimer', { auth: auth() });
-      for (const k of ['depart-db-v1', 'depart-uid', 'depart-code', 'depart-jeton', 'depart-commu', 'depart-zone']) ls.set(k, null);
+      for (const k of ['depart-db-v1', 'depart-uid', 'depart-code', 'depart-jeton', 'depart-commu', 'depart-zone', 'depart-bk', 'depart-bk-ok']) ls.set(k, null);
       setTimeout(() => location.reload(), 600);
     } else if (c === 'likes') { const route = key.slice(3, -(uid.length + 1));
       await call('/jaime', { auth: auth(), route, on: false });
@@ -119,6 +120,59 @@
   };
   // inscription et récupération du pseudo (6 mots tirés dans MOTS, 1166 mots : ~61 bits)
   const MOTS = 'abeille abri abricot acajou accordeon acier adret affiche agate agneau aigle aigrette aiguille ail aile aimant air alcove algue allee alouette alpage amande amarre ambre ambulance ami amiral amphore ananas ancre ane anemone angle anguille animal anis anneau antenne aquarium arbre arbuste arc arche archet ardoise arene argent argile armoire armure arome arpent arrosoir artichaut asperge asphalte atelier atlas atome attelage aube auberge aubergine aulne autel autruche aval avalanche avenue averse avion avocat avoine axe azalee azur babouin bac badge badiane bagage bague baguette baie baignoire balai balcon baleine balise balle ballon bambou banane banc bandeau banjo banquise baobab barbe barge baril barque barrage barriere basalte bassin bastide bateau baton batracien bauge baume bazar bec beffroi beignet belier belvedere benne berceau berger bergerie beton beurre biche bidon bijou bille biscuit bison bivouac blaireau bleuet bobine bocage bocal boeuf bois boisson boite bol bolet bonbon bonnet bord borne bosquet botte bouchon boucle bouee bougie boule bouleau bouquet bourgeon boussole bouteille bouton bouvreuil braise brancard branche bras brasero brebis bretelle bretzel brigantin brin brindille brioche brique brise brochet brosse brouette brouillard brugnon bruine bruyere buche buffle bugle buisson bulle bureau buse butte cabane cabine cacao cactus cadeau cadenas cadran cafe cage cahier caille caillou cairn caisse calanque calcaire calebasse calendrier calice calme camelia camion camomille campanule canal canard canari canne canoe canon canot cantine canyon cape capucine carafe caramel carillon carnet carotte carpe carpette carre carriere carte carton cascade casque casserole cassis castor cave caveau caverne cedre ceinture celeri cendre cerceau cerf cerfeuil cerise cerveau chaise chalet chaloupe chameau chamois champ chandelle chanterelle chapeau charbon chardon chariot chat chataigne chateau chaton chaudron chaume chaussette chemin cheminee chemise chene chenille cheval chevalet chevre chevreuil chicoree chien chiffon chocolat chou choucas chouette ciboulette cidre ciel cierge cigale cigogne cime ciment cirque cirrus citadelle citron citrouille civelle clairiere clairon clarinette clef clematite clementine cloche clocher clou clown cobra coccinelle cochon coffre coin col colibri colline colombe comete compas comptoir concombre condor confiture coq coquelet coquelicot coquille corail corbeau corde cormoran cornemuse cornet corniche corsaire costume coton cotre cou coude couette coulee couleur coupe courge courlis couronne courrier couteau crabe craie cratere crayon crecelle creme crepe cresson crete crevette crique cristal crocodile crocus croissant cube cuillere cuir cuisine cuivre cumin cumulus cygne cypres dague dahlia daim dalle danse dauphin de delta dentelle dentelliere desert desserte dessin diamant digue diligence dindon disque doigt dolmen domino donjon dorade dragon drap drapeau dromadaire dune eau ebene echarpe echelle eclair ecluse ecorce ecran ecrou ecume ecureuil edelweiss edredon eglantine eglise egout elan elephant email embrun encens enclume encre enigme eolienne epee epi epice epicea epinard eponge equerre erable escalier escargot espadon esplanade estrade estuaire etable etage etalon etang etincelle etoile etui eventail fable facteur fagot faisan falaise falot faneur fanfare fanion farine faucon fauteuil fenetre fenil fenouil fer ferme feuillage feuille feutre fiacre ficelle fifre figue figuier filet filon fjord flamant flamme flan fleche fleur fleuve flocon flottille flute foin foire fondue fontaine foret forge fortin fossile fouet fougere foulard four fourche fourmi fourneau fraise framboise fregate frelon frene frise fromage fronton fruit fuchsia fumee furet fusee gabarre galet galette galion garance gargouille garrigue gaufre gave gazelle gazon geai gecko gelee genet geode geyser gibeciere gilet girafe girofle girouette givre glace glaieul gland globe glycine gobelet goeland golfe gomme gondole gong gorge gorille gouache goujon gourde goutte grain graine grange granit grappe gravier grelot grenade grenier grenouille grille grillon griotte grive grotte grue guepard guepe guidon guimauve guitare hache haie halte hamac hameau hamster hangar hanneton harfang harpe hautbois herbe hermine heron hetre hibou hirondelle homard horloge hotte houblon houx hublot huile huitre hutte hysope ibis icone igloo iguane ile iris isard ivoire jacinthe jade jaguar jambon jardin jarre jasmin javelot jet jeton jonc jonquille joue jouet journal jujube jument jungle jupe jus kayak kiwi koala lac lacet lagune laine lait laitier laitue lama lamaneur lampe lampion lance landau lande langouste lanterne lanterneau lapereau lapin larme laurier lavande lavoir lecon legume lentille lezard liane lievre lilas limace lime limon lin linge lion liseron lisiere lit livre loge loriot loup loupe loutre lucarne luciole lune lutin lynx lyre macaron madeleine magnolia maillot main mainate maison malle mammouth manche manchot mandarine manege mangrove mangue manteau marais marbre marche mare marelle marjolaine marmotte marron mars martinet mascotte masque massif mat matelas matelot matin mazurka meandre meche medaille megalithe melon menthe mer merisier merlan merle mesange meteo meteore meule micocoulier miel miette milan millet mimosa minaret minute mirabelle miroir mollet montagne monument moraine morille mortier mosaique moto mouche mouette moufle moulin moulinet mousse moustique mouton muguet mule mur mure muret muscade musee myrtille nacre nappe narcisse nautile navet navire nectar nectarine neige nenuphar nid noisetier noisette noix noria nougat nuage nuit oasis obelisque ocean ocre oeillet oeuf oie oignon oiseau olive ombre ombrelle once ongle opale or orage orange orchidee oreille orge orgue oriel origan orme orque ortie os otarie ouragan ours oursin outil ovale pagaie pagode paille pain palais palmeraie palmier palourde pamplemousse panache panda panier panneau panthere pantoufle paon papillon papyrus paquebot parapluie parasol parc parfum passerelle passiflore pastel pastenague pastille patate pate patin paturage paume pavot peche pedale peigne pelican pelle pelote pelouse pendule peniche perche perdrix pergola perle perron perroquet persil pervenche petale peuplier phare phoque piano pic pie pieuvre pigeon pin pinceau pingouin pioche piolet pipe piquet piscine pistache piste pistil piton pivert placard plage plaine plancton planete plante platane plateau platine plomb plongeon pluie plume pneu poele poire poireau pois poisson poivre poivrier poivron polder pollen pomme pompe poney pont porphyre portail porte portique potager potiron pouce poule poulpe poupee poussin prairie primevere prune puffin puits pull puma punaise pupitre pyramide quai quartz quetsche quille quinoa rabot racine radeau radis rail rainette raisin rame rameau rampe ramure rasoir rateau raton ravin rayon recif refuge reglisse reinette remorque renard renne renoncule requin reseau rhubarbe rigole risotto riviere riz robe roche rocher roitelet romarin ronce rondelle rondin roseau rosee rossignol roue rouleau roulotte route ruban ruche ruisseau sable sabot sabre sac safran salade salamandre salicorne sandale sanglier sapin sardine sarment sarriette satin sauge saule saumon sauterelle savane savon scarabee scie scooter seau seigle sel selle semaine sentier sequoia serac serpent serre sifflet signal silex sillon singe sirop ski sol soleil sommet sorbet sorgho souche soucoupe soufflet source souris sphinx spirale stade stalactite statue steppe sucre sureau table tableau tablier tache taille talus tamaris tambour tamis tanche tandem tapis tarte tartine taupe taureau taverne temple tenaille tente terrasse terre terril tetras theiere thermos thon thym tigre tilleul timbre tipi tiroir tisane toile toit tomate tonneau tonnelle topaze torche torrent tortue toucan toupie tour tourbe tourelle tournesol tourteau toutou train traineau trapeze trefle treille tremplin tresor tribune tricot troene trombone trompette tronc trotteur trottoir truite tuba tuile tulipe tumulus tunnel turban usine vache vague valeriane valise vallee vanille vapeur vasque veau velo velours vent ventre verger vernis verre verveine veste vestiaire viaduc vigie vigne village violette violon vipere vitrail vitrine voile volcan volet voyage wagon yaourt zebre zeste'.split(' ');
+  /* ---------- sauvegarde chiffrée de bout en bout (historique, zone privée, réglages) ----------
+     K : clé aléatoire gardée sur le téléphone. Le serveur reçoit blob = AES-GCM(K, données), mots = K chiffrée par une clé tirée des 6 mots
+     (PBKDF2, 600 000 tours), cle = K chiffrée par la sortie PRF de la clé d'accès. Il n'a jamais K, ni les mots, ni la sortie PRF. */
+  const te = new TextEncoder();
+  const u8 = x => Uint8Array.from(atob(x.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+  const b64u = b => { b = new Uint8Array(b); let x = ''; for (let i = 0; i < b.length; i += 0x8000) x += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(x).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+  const aes = k => crypto.subtle.importKey('raw', k, 'AES-GCM', false, ['encrypt', 'decrypt']);
+  const seal = async (k, data) => { const iv = crypto.getRandomValues(new Uint8Array(12)), ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await aes(k), data)), o = new Uint8Array(12 + ct.length); o.set(iv); o.set(ct, 12); return b64u(o); };
+  const unseal = async (k, x) => { const b = u8(x); return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, await aes(k), b.slice(12))); };
+  const norm = c => String(c).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().split(/[^a-z]+/).filter(Boolean).join(' ');
+  const fromWords = async (code, id) => new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: te.encode('depart:' + id), iterations: 600000 },
+    await crypto.subtle.importKey('raw', te.encode(norm(code)), 'PBKDF2', false, ['deriveBits']), 256));
+  const PRF = te.encode('depart-sauvegarde-v1');
+  const bkKey = () => { const k = ls.get('depart-bk'); return k ? u8(k) : null; };
+  const payload = () => JSON.stringify({ store, zone: ls.get('depart-zone'), traces: ls.get('depart-traces') });
+  function restore(bytes) {  // fusion : ce qui est déjà sur ce téléphone est gardé
+    const d = JSON.parse(new TextDecoder().decode(bytes));
+    for (const [k, v] of Object.entries(d.store || {})) if (!(k in store)) store[k] = v;
+    if (d.zone && !ls.get('depart-zone')) ls.set('depart-zone', d.zone);
+    if (d.traces && !ls.get('depart-traces')) ls.set('depart-traces', d.traces);
+    persist(); notify();
+  }
+  /** Ouvre (ou crée) la sauvegarde avec les clés de déverrouillage données ({ mots, cle }), restaure son contenu, puis envoie la version à jour.
+      Renvoie false sans rien écrire si une sauvegarde existe et qu'on ne peut pas l'ouvrir : on ne l'écrase jamais. */
+  async function bkOpen(a, unlock) {
+    const r = await call('/sauvegarde/lire', { auth: a });
+    let K = bkKey();
+    for (const w of ['cle', 'mots']) if (!K && r[w] && unlock[w]) try { K = await unseal(unlock[w], r[w]); } catch (e) {}
+    if (!K && (r.mots || r.cle)) return false;
+    K = K || crypto.getRandomValues(new Uint8Array(32));
+    if (r.blob) try { restore(await unseal(K, r.blob)); } catch (e) {}
+    const up = { auth: a, blob: await seal(K, te.encode(payload())) };
+    for (const w of ['cle', 'mots']) if (unlock[w]) up[w] = await seal(unlock[w], K);
+    await call('/sauvegarde/ecrire', up);
+    ls.set('depart-bk', b64u(K)); ls.set('depart-bk-ok', '1'); lastUp = payload(); return true;
+  }
+  let lastUp = null, autoTried = false;
+  async function backupNow() {  // ponytail: tout le contenu à chaque fois (quelques dizaines de Ko) ; envoyer des différences si ça grossit
+    const K = bkKey(), p = payload(); if (!K || !ls.get('depart-bk-ok') || !auth() || !API() || p === lastUp) return;
+    try { await call('/sauvegarde/ecrire', { auth: auth(), blob: await seal(K, te.encode(p)) }); lastUp = p; } catch (e) {}
+  }
+  setInterval(backupNow, 300e3); document.addEventListener('visibilitychange', () => { if (document.hidden) backupNow(); });
+  // membres à 6 mots : la sauvegarde s'active toute seule (les mots sont sur le téléphone)
+  function bkAuto() { const a = auth(); if (autoTried || ls.get('depart-bk-ok') || !a || !a.code) return; autoTried = true; fromWords(a.code, uid).then(m => bkOpen(a, { mots: m })).catch(() => {}); }
+  /** Clé d'accès : assertion vérifiée par le serveur + sortie PRF (si l'appareil la donne ; elle ne part jamais au serveur). */
+  async function keyGet() {
+    const pk = PublicKeyCredential.parseRequestOptionsFromJSON(await call('/cle/options', {}));
+    pk.extensions = { ...(pk.extensions || {}), prf: { eval: { first: PRF } } };
+    const c = await navigator.credentials.get({ publicKey: pk }), json = c.toJSON(); json.clientExtensionResults = {};
+    const j = await call('/cle/connexion', { cle: json }), p = c.getClientExtensionResults().prf, f = p && p.results && p.results.first;
+    return { j, prf: f ? new Uint8Array(f) : null };
+  }
+
   window.departCommu = {
     registered: () => !!auth(),
     words: () => (ls.get('depart-code') || '').split(' ').filter(Boolean),
@@ -127,16 +181,36 @@
     withKey: () => !!ls.get('depart-jeton'),
     async registerKey(pseudo, profil) {
       const { age, ...rest } = profil;
-      const o = await call('/cle/options', { pseudo });
-      const c = await navigator.credentials.create({ publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(o) });
-      const j = await call('/membres/inscription', { id: uid, pseudo, profil: rest, cle: c.toJSON() });
-      ls.set('depart-jeton', j.jeton); store['private/me'] = { age }; persist(); await refresh();
+      const pk = PublicKeyCredential.parseCreationOptionsFromJSON(await call('/cle/options', { pseudo }));
+      pk.extensions = { ...(pk.extensions || {}), prf: { eval: { first: PRF } } };
+      const c = await navigator.credentials.create({ publicKey: pk }), json = c.toJSON(); json.clientExtensionResults = {};
+      const j = await call('/membres/inscription', { id: uid, pseudo, profil: rest, cle: json });
+      ls.set('depart-jeton', j.jeton); store['private/me'] = { age }; persist();
+      const p = c.getClientExtensionResults().prf, f = p && p.results && p.results.first;  // certains appareils donnent la sortie PRF dès la création
+      if (f) try { await bkOpen(auth(), { cle: new Uint8Array(f) }); } catch (e) {}
+      await refresh();
     },
     async loginKey() {
-      const o = await call('/cle/options', {});
-      const c = await navigator.credentials.get({ publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(o) });
-      const j = await call('/cle/connexion', { cle: c.toJSON() });
-      ls.set('depart-uid', j.id); ls.set('depart-jeton', j.jeton); ls.set('depart-code', null); ls.set('depart-commu', null); location.reload();
+      const { j, prf } = await keyGet();
+      ls.set('depart-uid', j.id); ls.set('depart-jeton', j.jeton); ls.set('depart-code', null); ls.set('depart-commu', null); ls.set('depart-bk', null); ls.set('depart-bk-ok', null);
+      if (prf) try { await bkOpen({ id: j.id, jeton: j.jeton }, { cle: prf }); } catch (e) {}
+      location.reload();
+    },
+    // sauvegarde : on = active sur ce téléphone ; exists = une sauvegarde est sur le serveur ; mots = 6 mots de secours définis
+    backup: () => ({ on: !!ls.get('depart-bk-ok'), exists: !!(R().moi && R().moi.sauvegarde), mots: !!(R().moi && R().moi.mots) }),
+    backupNow: async () => { lastUp = null; await backupNow(); },
+    async backupKey() {  // membre à clé d'accès : active ou restaure la sauvegarde avec son empreinte
+      const { j, prf } = await keyGet();
+      if (j.id !== uid) { const e = new Error('autre pseudo'); e.name = 'OtherAccount'; throw e; }
+      if (!prf) { const e = new Error('PRF indisponible'); e.name = 'NoPrf'; throw e; }
+      const ok = await bkOpen(auth(), { cle: prf }); await refresh(); return ok;
+    },
+    async restoreWords(code) { const ok = await bkOpen(auth(), { mots: await fromWords(code, uid) }); if (ok) await refresh(); return ok; },
+    newWords: () => Array.from(crypto.getRandomValues(new Uint32Array(6)), n => MOTS[n % MOTS.length]),
+    async setWords(words) {  // 6 mots de secours d'un membre à clé d'accès : ils peuvent aussi rouvrir la sauvegarde
+      await call('/membres/mots', { auth: auth(), code: words.join(' ') });
+      try { await bkOpen(auth(), { mots: await fromWords(words.join(' '), uid) }); } catch (e) {}
+      await refresh();
     },
     async register(pseudo, profil) {
       const words = Array.from(crypto.getRandomValues(new Uint32Array(6)), n => MOTS[n % MOTS.length]);
@@ -147,7 +221,8 @@
     },
     async recover(pseudo, code) {
       const j = await call('/membres/connexion', { pseudo, code });
-      ls.set('depart-uid', j.id); ls.set('depart-jeton', null); ls.set('depart-code', String(code).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().split(/[^a-z]+/).filter(Boolean).join(' '));
+      ls.set('depart-uid', j.id); ls.set('depart-jeton', null); ls.set('depart-code', norm(code)); ls.set('depart-bk', null); ls.set('depart-bk-ok', null);
+      try { await bkOpen({ id: j.id, code: norm(code) }, { mots: await fromWords(code, j.id) }); } catch (e) {}
       ls.set('depart-commu', null); location.reload();
     }
   };
