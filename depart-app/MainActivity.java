@@ -22,8 +22,11 @@ import androidx.credentials.GetCredentialRequest;
 import androidx.credentials.GetCredentialResponse;
 import androidx.credentials.GetPublicKeyCredentialOption;
 import androidx.credentials.PublicKeyCredential;
+import androidx.credentials.SignalCredentialStateResponse;
+import androidx.credentials.SignalUnknownCredentialRequest;
 import androidx.credentials.exceptions.CreateCredentialException;
 import androidx.credentials.exceptions.GetCredentialException;
+import androidx.credentials.exceptions.publickeycredential.SignalCredentialStateException;
 import androidx.webkit.WebSettingsCompat;
 import androidx.webkit.WebViewFeature;
 import com.getcapacitor.BridgeActivity;
@@ -89,6 +92,20 @@ public class MainActivity extends BridgeActivity {
                         }
                         @Override public void onError(GetCredentialException e) { done(id, null, e.getType() + " " + e.getMessage()); }
                     });
+            });
+        }
+        /** « Tout supprimer » : signale au gestionnaire de mots de passe que cette clé n'existe plus sur le serveur (il la retire). */
+        @JavascriptInterface public void forget(final String credentialId) {
+            runOnUiThread(() -> {
+                if (!fromSite()) return;
+                try {
+                    String json = new JSONObject().put("rpId", "jessux.github.io").put("credentialId", credentialId).toString();
+                    CredentialManager.create(MainActivity.this).signalCredentialStateAsync(new SignalUnknownCredentialRequest(json), ui,
+                        new CredentialManagerCallback<SignalCredentialStateResponse, SignalCredentialStateException>() {
+                            @Override public void onResult(SignalCredentialStateResponse r) {}
+                            @Override public void onError(SignalCredentialStateException e) {}
+                        });
+                } catch (Exception e) { /* ponytail: sans retour ; au pire la clé reste dans le gestionnaire et ne mène nulle part */ }
             });
         }
     }

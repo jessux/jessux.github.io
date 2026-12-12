@@ -25,12 +25,14 @@ document.getElementById('k').onclick = async () => {
     const u = await api(), [s1, o] = await post(u, '/cle/options', {}); if (s1 !== 200) return say(s1);
     const c = await navigator.credentials.get({ publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(o) });
     const [s2, j] = await post(u, '/cle/connexion', { cle: c.toJSON() }); if (s2 !== 200) return say(s2);
-    say((await post(u, '/membres/supprimer', { auth: { id: j.id, jeton: j.jeton } }))[0]);
+    const [s3, r] = await post(u, '/membres/supprimer', { auth: { id: j.id, jeton: j.jeton } }); say(s3);
+    for (const id of r.cles || []) if (PublicKeyCredential.signalUnknownCredential) PublicKeyCredential.signalUnknownCredential({ rpId: location.hostname, credentialId: id }).catch(() => {});  // le gestionnaire oublie la clé
   } catch (x) { msg.textContent = x.name === 'NotAllowedError' ? 'Clé d\'accès annulée.' : 'Serveur injoignable, réessaie plus tard.'; }
 };
 document.getElementById('f').onsubmit = async e => {
   e.preventDefault(); msg.textContent = 'Suppression…';
-  try { say((await post(await api(), '/membres/supprimer', { auth: { pseudo: document.getElementById('p').value, code: document.getElementById('w').value } }))[0]); }
+  try { const [st, r] = await post(await api(), '/membres/supprimer', { auth: { pseudo: document.getElementById('p').value, code: document.getElementById('w').value } }); say(st);
+    for (const id of r.cles || []) if (window.PublicKeyCredential && PublicKeyCredential.signalUnknownCredential) PublicKeyCredential.signalUnknownCredential({ rpId: location.hostname, credentialId: id }).catch(() => {}); }
   catch (x) { msg.textContent = 'Serveur injoignable, réessaie plus tard.'; }
 };
 </script></body></html>

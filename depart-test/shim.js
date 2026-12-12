@@ -80,7 +80,7 @@
       if (R().parcours.some(x => x.id === key)) await call('/parcours/supprimer', adminKey() && !R().parcours.some(x => x.id === key && x.createdBy === uid) ? { cle: adminKey(), id: key } : { auth: auth(), id: key });
       delete store[p]; persist(); fresh({ parcours: R().parcours.filter(x => x.id !== key) });
     } else if (c === 'profiles') {  // « Tout supprimer » : le serveur efface tout, puis le téléphone repart de zéro
-      if (auth()) await call('/membres/supprimer', { auth: auth() });
+      if (auth()) forgetKeys((await call('/membres/supprimer', { auth: auth() })).cles);
       for (const k of ['depart-db-v1', 'depart-uid', 'depart-code', 'depart-jeton', 'depart-commu', 'depart-zone', 'depart-bk', 'depart-bk-ok']) ls.set(k, null);
       setTimeout(() => location.reload(), 600);
     } else if (c === 'likes') { const route = key.slice(3, -(uid.length + 1));
@@ -212,6 +212,14 @@
   async function keyGet() {
     const { json, prf } = await ceremony('get', await call('/cle/options', {}));
     return { j: await call('/cle/connexion', { cle: json }), prf };
+  }
+
+  /** Après « Tout supprimer » : le gestionnaire de mots de passe retire les clés d'accès que le serveur ne connaît plus (API « signal »). */
+  function forgetKeys(ids) {
+    for (const id of ids || []) try {
+      if (window.DepartPasskey && DepartPasskey.forget) DepartPasskey.forget(id);
+      else if (window.PublicKeyCredential && PublicKeyCredential.signalUnknownCredential) PublicKeyCredential.signalUnknownCredential({ rpId: location.hostname, credentialId: id }).catch(() => {});
+    } catch (e) {}
   }
 
   window.departCommu = {

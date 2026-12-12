@@ -28,7 +28,7 @@ button{cursor:pointer}
 <link rel="icon" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="theme-color" content="#12161C">
-<script src="shim.js?v=14"></script>
+<script src="shim.js?v=15"></script>
 </head>
 <body>
 <style>
@@ -657,6 +657,17 @@ function routeFormView() {
 /* ---------- Explorer ---------- */
 let lf = { q: '', off: false, sports: [], country: '', region: '', dept: '', dist: '', elev: '', diff: '', radius: '10', sort: 'pop' };
 let exTab = 'routes', here = (() => { try { return JSON.parse(localStorage.getItem('depart.here')); } catch (e) { return null; } })(), deptGeo = null, deptLoading = null, mapVB = null, mapSel = '';
+/** Position actuelle, précise ; la dernière connue sert si elle a moins de 2 min (avant : gardée indéfiniment, même d'un jour sur l'autre). */
+function myPos(force) {
+  if (!force && here && here.label === 'votre position' && Date.now() - (here.at || 0) < 120e3) return Promise.resolve(here);
+  return new Promise(res => { const t = setTimeout(() => res(null), 20000);
+    try { navigator.geolocation.getCurrentPosition(p => { clearTimeout(t); res({ la: p.coords.latitude, lo: p.coords.longitude, label: 'votre position', at: Date.now() }); }, () => { clearTimeout(t); res(null); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 }); }
+    catch (e) { clearTimeout(t); res(null); } });
+}
+// au lancement : une « votre position » ancienne est rafraîchie sans rien demander (seulement si la localisation est déjà autorisée)
+if (here && here.label === 'votre position' && Date.now() - (here.at || 0) > 120e3) setTimeout(() => {
+  try { navigator.permissions.query({ name: 'geolocation' }).then(st => st.state === 'granted' && myPos(true).then(p => { if (p && here && here.label === 'votre position') { here = p; app.dataset.v = ''; render(); } }), () => {}); } catch (e) {}
+}, 1500);
 const DIFF_R = [['', 'Toutes'], ['1-2.5', 'Facile'], ['2.5-3.5', 'Moyen'], ['3.5-6', 'Difficile']];
 const DIST_R = [['', 'Toutes distances'], ['0-20', 'Moins de 20 km'], ['20-50', '20 à 50 km'], ['50-100', '50 à 100 km'], ['100-', 'Plus de 100 km']];
 const ELEV_R = [['', 'Tout dénivelé'], ['0-300', 'Moins de 300 m'], ['300-800', '300 à 800 m'], ['800-1500', '800 à 1 500 m'], ['1500-', 'Plus de 1 500 m']];
@@ -832,7 +843,7 @@ const BIP_TOOLS = [
       officiels_seulement: { type: 'boolean' }, tri: { type: 'string', enum: ['proximite', 'popularite', 'paysage', 'facilite', 'recent'] }, limite: { type: 'number' } } },
     async execute(q) {
       let center = null, note = '';
-      if (q.autour === 'moi') { if (here && here.label === 'votre position') center = here; else { center = await new Promise(res => { setTimeout(() => res(null), 15000); try { navigator.geolocation.getCurrentPosition(p => res({ la: p.coords.latitude, lo: p.coords.longitude, label: 'votre position' }), () => res(null), { timeout: 8000, maximumAge: 600000 }); } catch (e) { res(null); } }); if (center) here = center; }
+      if (q.autour === 'moi') { center = await myPos(); if (center) here = center;
         if (!center) return { erreur: "Position de l'utilisateur indisponible (géolocalisation bloquée ou refusée). Demande-lui le nom de sa commune, puis relance avec autour='ville'." }; }
       if (q.autour === 'ville') { await loadTowns(); const t = q.ville && searchTowns(q.ville)[0]; if (!t) return { erreur: `Commune « ${q.ville || ''} » introuvable dans le référentiel (France, Belgique, Suisse, Luxembourg, Monaco, Andorre).` }; center = { la: t.la, lo: t.lo, label: t.n }; note = 'Recherche autour de ' + t.n; }
       if (center) { const r = Math.min(q.rayon_km || 25, 120) / 111, cs = new Set(); for (const a of [-r, 0, r]) for (const o of [-r * 1.4, 0, r * 1.4]) cs.add(Math.floor(center.la + a) + '_' + Math.floor(center.lo + o)); await osmLoad(cs); } // itinéraires OSM autour du point cherché
@@ -854,7 +865,7 @@ const BIP_TOOLS = [
       if (!me) return { erreur: 'il faut un profil pour publier un parcours.' };
       await loadTowns(); if (!towns) return { erreur: 'la liste des communes ne se charge pas.' };
       let c = null;
-      if (q.depart === 'moi') { const p = here && here.label === 'votre position' ? here : await new Promise(res => { setTimeout(() => res(null), 15000); try { navigator.geolocation.getCurrentPosition(x => res({ la: x.coords.latitude, lo: x.coords.longitude, label: 'votre position' }), () => res(null), { timeout: 8000, maximumAge: 600000 }); } catch (e) { res(null); } });
+      if (q.depart === 'moi') { const p = await myPos();
         if (!p) return { erreur: 'je n\'ai pas ta position. Dis-moi ta commune de départ.' }; here = p; let b = null, bd = 1e9; for (const t of towns) { const d = hav([p.la, p.lo], [t.la, t.lo]); if (d < bd) { bd = d; b = t; } } c = b; }
       else c = towns.find(t => norm(t.n) === norm(q.ville)) || searchTowns(q.ville || '')[0];
       if (!c) return { erreur: `je ne trouve pas la commune « ${q.ville || ''} ».` };
@@ -974,9 +985,11 @@ async function liveStart(rid) {
 }
 function livePos(p) {
   if (!live || live.paused) return;
-  const c = p.coords; if (c.accuracy > 40) return;
+  // le point suit toute position à peu près juste ; la distance ne compte que les positions précises (≤ 40 m)
+  const c = p.coords; if (c.accuracy > 100) return;
   const pt = [c.latitude, c.longitude], now = p.timestamp || Date.now();
   liveDot(pt);
+  if (c.accuracy > 40) return;
   if (!live.fix) { live.fix = true; coach('GPS trouvé ! Le chrono tourne, je te parle à chaque kilomètre.'); }
   if (live.last) { const d = hav(live.last.pt, pt), dt = (now - live.last.at) / 1000; if (d < 0.004) return; if (dt > 0 && d / dt * 3600 > (isBike(live.sport) ? 90 : 35)) return; live.km += d; }
   live.last = { pt, at: now }; live.pts.push([+pt[0].toFixed(5), +pt[1].toFixed(5)]); if (live.trail) live.trail.addLatLng(pt); liveKm();
@@ -1777,7 +1790,7 @@ async function act(a, id, el) {
     case 'exPeople': exTab = 'people'; lf.q = ''; go({ name: 'lib' }); break;
     case 'nearMe': { const fail = () => { toast('Position indisponible : indiquez une ville'); const q = $('#placeQ'); if (q) q.focus(); };
       try { if (!navigator.geolocation) { fail(); break; } toast('Recherche de votre position…');
-        navigator.geolocation.getCurrentPosition(pos => { here = { la: pos.coords.latitude, lo: pos.coords.longitude, label: 'votre position' }; lf.sort = 'near'; app.dataset.v = ''; render(); toast('Position trouvée'); }, fail, { timeout: 8000, maximumAge: 600000 }); } catch (e) { fail(); } break; }
+        myPos(true).then(p => { if (!p) return fail(); here = p; lf.sort = 'near'; app.dataset.v = ''; render(); toast('Position trouvée'); }); } catch (e) { fail(); } break; }
     case 'setPlace': { const t = (view.placeHits || [])[+id]; if (!t) break; here = { la: t.la, lo: t.lo, label: t.n }; lf.sort = 'near'; mapVB = null; app.dataset.v = ''; render(); break; }
     case 'clearPlace': here = null; if (lf.sort === 'near') lf.sort = 'pop'; app.dataset.v = ''; render(); break;
     case 'openRoute': go({ name: 'rv', id }); loadTowns().then(() => { if (view.name === 'rv') render(); }); break;

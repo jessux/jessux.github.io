@@ -164,7 +164,8 @@ export function commu({ pool, send, tooMany, ipOf, secret, adminKey, origins = [
       } else await pool.query('UPDATE membres SET profil = $2 WHERE id = $1', [me, p]);
       return { ok: true };
     },
-    async '/membres/supprimer'(req, b, me) {
+    async '/membres/supprimer'(req, b, me) {  // renvoie les identifiants des clés d'accès effacées : le téléphone demande à son gestionnaire de les oublier
+      const cles = (await pool.query('SELECT id FROM cles WHERE membre = $1', [me])).rows.map(r => r.id);
       const c = await pool.connect();
       try {
         await c.query('BEGIN');
@@ -173,7 +174,7 @@ export function commu({ pool, send, tooMany, ipOf, secret, adminKey, origins = [
         await c.query('DELETE FROM membres WHERE id = $1', [me]);  // parcours, et ce qui y est attaché, partent en cascade
         await c.query('COMMIT');
       } catch (e) { await c.query('ROLLBACK'); throw e; } finally { c.release(); }
-      return { ok: true };
+      return { ok: true, cles };
     },
     async '/parcours/publier'(req, b, me) {
       const id = String(b.id || '');
