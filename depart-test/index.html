@@ -885,6 +885,10 @@ const BIP_TOOLS = [
   { name: 'chiffres_communaute', description: "Nombre d'utilisateurs inscrits, de créateurs et de parcours par activité.", inputSchema: { type: 'object', properties: {} },
     async execute() { return { inscrits: people().length, createurs: people().filter(u => routesOf(u).length).length, parcours: routes.length, par_activite: Object.fromEntries(SPORTS.map(([k, l]) => [l, routes.filter(r => sportsOf(r).includes(k)).length])) }; } }
 ];
+/** Âge saisi (facultatif, reste sur le téléphone) ; 0 si non renseigné. */
+const myAge = () => { const a = +((me && pseudos[me]) || {}).age; return a >= 5 && a <= 110 ? a : 0; };
+/** Zones cardio estimées : FC max ≈ 208 − 0,7 × âge (Tanaka). ponytail: formule générale, ±10 bpm selon les personnes ; une FC max mesurée ferait mieux. */
+const hrZones = a => { const m = Math.round(208 - 0.7 * a), z = p => Math.round(m * p); return { max: m, endu: [z(0.6), z(0.7)], tempo: [z(0.8), z(0.9)] }; };
 const BIP_SYS = `Tu es Bip bip, l'assistant de Départ, une application communautaire de parcours sportifs (course à pied, trail, randonnée, marche, vélo de route, gravel, VTT, cyclo-cross). Tu réponds en français, de façon brève, chaleureuse et concrète, avec une pointe d'énergie (tu peux glisser un « bip bip ! » de temps en temps, sans en abuser).
 Règles :
 - Pour toute recherche de parcours, utilise l'outil chercher_parcours ; ne propose JAMAIS un parcours qui n'est pas dans ses résultats, n'invente ni nom, ni distance, ni lieu.
@@ -894,6 +898,7 @@ Règles :
 - Présente chaque proposition sur une ligne : nom, distance, durée estimée, distance depuis le point de départ de la recherche, un mot sur l'intérêt (notes, officiel…). Rappelle que les durées sont des estimations.
 - Termine TOUJOURS ta réponse par une ligne seule au format exact : PARCOURS: id1,id2,… (les id des parcours proposés, dans l'ordre), ou PARCOURS: (vide) si aucun.
 - Texte simple, sans Markdown (pas d'astérisques, de titres ni de gras) : il s'affiche tel quel.
+- Si une tranche d'âge est indiquée dans le contexte, adapte tes propositions (distance, dénivelé, difficulté) sans le faire remarquer ni en tirer de conclusion sur la santé.
 - Pas de conseil médical. Rappelle la prudence (météo, eau, téléphone chargé) seulement si c'est utile.`;
 function bipCards(ids) { const L = ids.map(i => routes.find(r => r.id === i)).filter(Boolean); return L.length ? `<div class="bipcards">${L.map(r => routeCard(r)).join('')}</div>` : ''; }
 function splitIds(t) { const m = String(t || '').match(/\n?\s*PARCOURS\s*:\s*([^\n]*)\s*$/i); return m ? { text: t.slice(0, m.index).trim(), ids: m[1].split(/[,\s]+/).map(x => x.trim()).filter(Boolean) } : { text: String(t || '').replace(/\n?\s*PARCOURS\s*:?\s*$/i, '').trim(), ids: [] }; }
@@ -906,7 +911,7 @@ function bipView() {
   ${bipBusy ? '<div class="msg b typing" id="bipLive" aria-label="Bip bip cherche…"><span></span><span></span><span></span></div>' : ''}</div>
   ${listening ? '<p class="small" style="margin:6px 0 0;color:#C0392B;font-weight:600">● Je vous écoute… touchez à nouveau le micro quand vous avez fini.</p>' : ''}
   <div class="bipin">${dict ? `<button class="btn mic" data-act="bipMic" aria-pressed="${listening}" aria-label="${listening ? 'Arrêter et envoyer' : 'Parler à Bip bip'}" ${bipBusy || sample === null ? 'disabled' : ''}>🎤</button>` : ''}<textarea id="bipQ" rows="1" maxlength="600" placeholder="${dict ? 'Écrivez, ou touchez 🎤' : 'Votre demande…'}" ${bipBusy || sample === null ? 'disabled' : ''}>${esc(bipDraft)}</textarea><button class="btn p" data-act="bipSend" ${bipBusy || sample === null ? 'disabled' : ''} aria-label="Envoyer"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 20.5v-6.2L11 12 3 9.7V3.5L22 12z"/></svg></button></div>
-  <p class="small mute" style="margin:0">${window.BIP_URL ? 'Bip bip utilise une IA gratuite (via OpenRouter) : ce que vous lui écrivez et les communes citées partent chez le fournisseur du modèle, votre position GPS reste dans le téléphone. N\'y mettez rien de personnel.' : 'Bip bip comprend des demandes simples, sans IA.'} Vérifiez le tracé, la météo et les conditions avant de partir. Durées estimées à partir d'allures types.</p>`;
+  <p class="small mute" style="margin:0">${window.BIP_URL ? 'Bip bip utilise une IA (via OpenRouter) : ce que vous lui écrivez, les communes citées et votre tranche d\'âge si vous l\'avez indiquée partent chez le fournisseur du modèle ; votre position GPS et votre âge exact restent dans le téléphone. N\'y mettez rien de personnel.' : 'Bip bip comprend des demandes simples, sans IA.'} Vérifiez le tracé, la météo et les conditions avant de partir. Durées estimées à partir d'allures types.</p>`;
 }
 function bipMic() {
   if (!dict || bipBusy) return;
@@ -943,7 +948,7 @@ async function bipAsk(q) {
   if (!sample) { try { sample = await claude.use('sample'); } catch (e) { sample = null; } if (!sample) { render(); return; } }
   bipMsgs.push({ role: 'user', content: q.slice(0, 600) }); bipBusy = true; app.dataset.v = ''; render(); window.scrollTo(0, document.body.scrollHeight);
   const ctrl = bipAbort = new AbortController();
-  const ctx = `Contexte : ${routes.length} parcours dans la bibliothèque. ${here ? 'Lieu déjà choisi dans l\'appli : ' + here.label + '.' : 'Aucun lieu choisi pour l\'instant.'} Activités cochées : ${lf.sports.length ? lf.sports.map(sportLabel).join(', ') : 'aucune'}. Date : ${new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}.`;
+  const ctx = `Contexte : ${routes.length} parcours dans la bibliothèque. ${here ? 'Lieu déjà choisi dans l\'appli : ' + here.label + '.' : 'Aucun lieu choisi pour l\'instant.'} ${myAge() ? 'Tranche d\'âge de l\'utilisateur : ' + (myAge() >= 70 ? '70 ans et plus' : Math.floor(myAge() / 10) * 10 + '-' + (Math.floor(myAge() / 10) * 10 + 9) + ' ans') + '. ' : ''}Activités cochées : ${lf.sports.length ? lf.sports.map(sportLabel).join(', ') : 'aucune'}. Date : ${new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}.`;
   const conv = [{ role: 'user', content: BIP_SYS + '\n\n' + ctx + '\n\nPremière demande : ' + bipMsgs[0].content }, ...bipMsgs.slice(1)];
   try {
     const res = await sample(conv, { tools: BIP_TOOLS, cache: false, signal: ctrl.signal, onText: ({ text }) => { const el = $('#bipLive'); if (el) el.textContent = splitIds(text).text || 'Bip bip cherche…'; } });
@@ -990,7 +995,7 @@ function livePos(p) {
   const pt = [c.latitude, c.longitude], now = p.timestamp || Date.now();
   liveDot(pt);
   if (c.accuracy > 40) return;
-  if (!live.fix) { live.fix = true; coach('GPS trouvé ! Le chrono tourne, je te parle à chaque kilomètre.'); }
+  if (!live.fix) { live.fix = true; const a = myAge(), hz = a && hrZones(a); coach('GPS trouvé ! Le chrono tourne, je te parle à chaque kilomètre.' + (hz ? ` Avec une montre cardio, ton endurance facile se situe vers ${hz.endu[0]} à ${hz.endu[1]} battements par minute.` : '')); }
   if (live.last) { const d = hav(live.last.pt, pt), dt = (now - live.last.at) / 1000; if (d < 0.004) return; if (dt > 0 && d / dt * 3600 > (isBike(live.sport) ? 90 : 35)) return; live.km += d; }
   live.last = { pt, at: now }; live.pts.push([+pt[0].toFixed(5), +pt[1].toFixed(5)]); if (live.trail) live.trail.addLatLng(pt); liveKm();
 }
@@ -1492,7 +1497,8 @@ function profileView() {
     <button class="btn sm" data-act="recoverOpen">J'ai déjà un pseudo : le retrouver</button></div>` : ''}
   <div class="card">
     <label class="f">Pseudo (3 à 20 caractères)<input id="pfPseudo" maxlength="20" autocomplete="nickname" value="${esc(d.pseudo)}" placeholder="Ex. : Sophie, Le Grimpeur…"></label>
-    <label class="f">Âge<input id="pfAge" type="number" inputmode="numeric" min="5" max="110" value="${esc(d.age)}" placeholder="Ex. : 42"></label>
+    <label class="f">Âge (facultatif)<input id="pfAge" type="number" inputmode="numeric" min="5" max="110" value="${esc(d.age)}" placeholder="Ex. : 42"></label>
+    <p class="small mute" style="margin:-4px 0 10px">Il sert à Bip bip pour adapter ses propositions, et au coach pour tes zones cardio.${(() => { const a = Math.round(num(d.age)); if (!(a >= 5 && a <= 110)) return ''; const h = hrZones(a); return ` Pour ${a} ans : FC max estimée ${h.max} bpm, endurance facile ${h.endu[0]}–${h.endu[1]}, allure tempo ${h.tempo[0]}–${h.tempo[1]}.`; })()}</p>
     <label class="f">Quelques mots (facultatif)<textarea id="pfBio" maxlength="160" style="min-height:70px" placeholder="Ex. : Traileur lillois, sorties tôt le matin">${esc(d.bio)}</textarea></label>
     <p class="small mute" style="margin:0 0 6px">Mes activités (facultatif) :</p>
     <div class="chips" style="margin-top:0">${SPORTS.map(([k, l]) => `<button type="button" class="chip" data-act="pfSport" data-id="${k}" aria-pressed="${d.sports.includes(k)}">${l}</button>`).join('')}</div>
@@ -1500,7 +1506,7 @@ function profileView() {
     <button class="btn p wide" data-act="profileSave" style="min-height:52px">${reg ? 'Enregistrer' : key ? 'Créer mon pseudo avec une clé d\'accès' : 'Créer mon pseudo et recevoir mes 6 mots'}</button>
     ${!reg && departCommu.cleOk() ? `<button class="btn sm" data-act="useWords" style="margin-top:10px">${key ? 'Pas de clé d\'accès ? Utiliser 6 mots à noter' : 'Utiliser plutôt une clé d\'accès'}</button>` : ''}
   </div>
-  <p class="small mute">Ton pseudo, ton texte et tes activités sont publics. Ton âge reste sur ce téléphone.</p>
+  <p class="small mute">Ton pseudo, ton texte et tes activités sont publics. Ton âge reste sur ce téléphone : Bip bip ne reçoit que ta tranche d'âge (ex. 40-49 ans).</p>
   ${reg && departCommu.withKey() ? `<div class="card"><b>🔑 Clé d'accès</b><p class="small mute" style="margin:4px 0 10px">Ton pseudo est protégé par une clé d'accès. Sur un autre appareil : « J'ai déjà un pseudo : me connecter ».</p>
     ${bk.mots ? '<p class="small" style="margin:0 0 8px">✅ 6 mots de secours enregistrés.</p>' : '<p class="small" style="margin:0 0 8px">Ajoute <b>6 mots de secours</b> : sans eux, tu perds ton pseudo si tu n\'as plus accès à ta clé (passage sur iPhone, compte Google perdu).</p>'}
     <button class="btn sm" data-act="wordsAdd">${bk.mots ? 'Remplacer mes 6 mots de secours' : 'Ajouter 6 mots de secours'}</button></div>` : ''}
@@ -1696,8 +1702,8 @@ async function act(a, id, el) {
     case 'profileSave': { keepPf(); const d = view.pf, ps = String(d.pseudo || '').replace(/\s+/g, ' ').trim(), ag = Math.round(num(d.age)), err = $('#formErr');
       const fail = t => { err.hidden = false; err.textContent = t; };
       if (!/^[\p{L}\p{N} _.'-]{3,20}$/u.test(ps)) { fail('Pseudo : 3 à 20 caractères (lettres, chiffres, espaces, - _ . \').'); break; }
-      if (!(ag >= 5 && ag <= 110)) { fail('Indiquez un âge valide.'); break; }
-      const old = pseudos[me] || {}, doc = { pseudo: ps, age: ag, bio: String(d.bio || '').trim().slice(0, 160), sports: d.sports.filter(s => SPORTS.some(x => x[0] === s)), vitrine: old.vitrine || [] };
+      if (String(d.age || '').trim() && !(ag >= 5 && ag <= 110)) { fail('Âge : entre 5 et 110 ans, ou laisse vide.'); break; }
+      const old = pseudos[me] || {}, doc = { pseudo: ps, age: ag >= 5 && ag <= 110 ? ag : null, bio: String(d.bio || '').trim().slice(0, 160), sports: d.sports.filter(s => SPORTS.some(x => x[0] === s)), vitrine: old.vitrine || [] };
       const why = e => fail(e && e.status === 409 ? 'Ce pseudo est déjà pris : choisis-en un autre.' : e && e.status === 400 ? 'Pseudo refusé : 3 à 20 lettres ou chiffres.' : e && e.status ? 'Enregistrement refusé.' : 'Serveur injoignable : réessaie dans un moment.');
       if (window.departCommu && !departCommu.registered() && departCommu.cleOk() && !view.useWords) {  // inscription avec une clé d'accès
         try { await departCommu.registerKey(ps, doc); view.pf = null; hist = []; toast(`Bienvenue ${ps} !`); go({ name: 'user', id: me }, false); }
