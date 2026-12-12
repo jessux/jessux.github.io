@@ -139,10 +139,6 @@ export function commu({ pool, send, tooMany, ipOf, secret, adminKey, origins = [
       } catch (e) { if (e.code === '23505') return [409, /cle_pseudo/.test(e.constraint) ? 'pseudo pris' : 'id pris']; throw e; }
       return cred ? { ok: true, jeton: jeton(id) } : { ok: true };
     },
-    async '/diag'(req, b) {  // ponytail: temporaire, pour comprendre l'échec des clés d'accès dans l'APK ; nom et message d'erreur seulement, rien sur la personne
-      if (tooMany(ipOf(req), 'diag:', 30)) return [429, 'trop de requêtes'];
-      console.error('diag clé d\'accès :', String(b.t || '').replace(/[^\x20-\x7e\u00a0-\u017f]/g, '?').slice(0, 400)); return { ok: true };
-    },
     async '/cle/connexion'(req, b) {
       if (failedTooOften(req)) return [429, 'trop d\'essais, réessaie dans une heure'];
       const r = rp(req), c = r && b.cle && typeof b.cle.id === 'string' && (await pool.query('SELECT id, membre, cle, compteur FROM cles WHERE id = $1', [b.cle.id])).rows[0];

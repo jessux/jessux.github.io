@@ -179,13 +179,11 @@
   let cleDispo = !!window.DepartPasskey;
   if (!cleDispo) try { PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(v => { cleDispo = !!v; notify(); }, () => {}); } catch (e) {}
   /** create / get avec l'extension PRF (pour la sauvegarde) ; si l'appareil la refuse, on réessaie sans (la sauvegarde passera par les 6 mots de secours). */
-  // ponytail: rapport temporaire (nom + message d'erreur + version de la WebView, rien sur la personne) pour diagnostiquer l'APK
-  const diag = (what, e) => { try { call('/diag', { t: `${what} ${e && e.name}: ${e && e.message} | ${(navigator.userAgent.match(/Chrome\/[\d.]+|DepartApp\/\d+/g) || []).join(' ')}` }).catch(() => {}); } catch (x) {} };
   async function withPrf(kind, pk) {
     try { return await navigator.credentials[kind]({ publicKey: { ...pk, extensions: { ...(pk.extensions || {}), prf: { eval: { first: PRF } } } } }); }
     catch (e) {
-      diag(kind + ' avec prf', e); if (e.name === 'NotAllowedError' || e.name === 'AbortError') throw e;
-      try { return await navigator.credentials[kind]({ publicKey: pk }); } catch (e2) { diag(kind + ' sans prf', e2); throw e2; }
+      if (e.name === 'NotAllowedError' || e.name === 'AbortError') throw e;
+      return navigator.credentials[kind]({ publicKey: pk });
     }
   }
   // dans l'APK : Credential Manager d'Android en natif (MainActivity, window.DepartPasskey) ; il prend et rend du JSON WebAuthn
@@ -196,8 +194,8 @@
   async function nativePrf(kind, o) {
     try { return await native(kind, { ...o, extensions: { ...(o.extensions || {}), prf: { eval: { first: b64u(PRF) } } } }); }
     catch (e) {
-      diag('natif ' + kind + ' avec prf', e); if (e.name === 'NotAllowedError') throw e;
-      try { return await native(kind, o); } catch (e2) { diag('natif ' + kind + ' sans prf', e2); throw e2; }
+      if (e.name === 'NotAllowedError') throw e;
+      return native(kind, o);
     }
   }
   /** Cérémonie complète : { json à envoyer au serveur (sans résultats d'extension), prf : sortie PRF ou null }. */
@@ -207,7 +205,7 @@
       r.clientExtensionResults = {}; return { json: r, prf: f ? u8(f) : null };
     }
     const c = await withPrf(kind, kind === 'create' ? parseCreate(o) : parseGet(o));
-    let json; try { json = credJSON(c); } catch (e) { diag('credJSON', e); throw e; }
+    const json = credJSON(c);
     const p = c.getClientExtensionResults && c.getClientExtensionResults().prf, f = p && p.results && p.results.first;
     return { json, prf: f ? new Uint8Array(f) : null };
   }
