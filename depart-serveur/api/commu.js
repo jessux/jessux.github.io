@@ -18,7 +18,8 @@ CREATE TABLE IF NOT EXISTS parcours (
 CREATE TABLE IF NOT EXISTS jaime (route text NOT NULL REFERENCES parcours(id) ON DELETE CASCADE, qui text NOT NULL, PRIMARY KEY (route, qui));
 CREATE TABLE IF NOT EXISTS suivis (cible text NOT NULL REFERENCES membres(id) ON DELETE CASCADE, qui text NOT NULL, PRIMARY KEY (cible, qui));
 CREATE TABLE IF NOT EXISTS signalements (route text NOT NULL REFERENCES parcours(id) ON DELETE CASCADE, qui text NOT NULL, motif text NOT NULL, PRIMARY KEY (route, qui));
-CREATE TABLE IF NOT EXISTS classes (route text PRIMARY KEY, quand bigint NOT NULL);`;
+CREATE TABLE IF NOT EXISTS classes (route text PRIMARY KEY, quand bigint NOT NULL);
+ALTER TABLE jaime DROP CONSTRAINT IF EXISTS jaime_route_fkey;  -- J'aime aussi sur les parcours OSM / officiels (fichiers statiques, pas dans parcours)`;
 
 const mois = t => { const d = new Date(t); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1); };
 const plain = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -61,14 +62,14 @@ export function commu({ pool, send, tooMany, ipOf, secret, adminKey }) {
   const routes = {
     async '/communaute'(req, b) {
       const me = b.auth ? await who(req, b.auth) : null;
-      const [M, P, J, S] = await Promise.all([
+      const [M, P, N, J, S] = await Promise.all([
         pool.query('SELECT m.id, m.pseudo, m.profil, m.depuis, (SELECT count(*) FROM suivis s WHERE s.cible = m.id)::int AS abonnes FROM membres m'),
-        pool.query('SELECT p.id, p.doc, (SELECT count(*) FROM jaime j WHERE j.route = p.id)::int AS jaime FROM parcours p'),
+        pool.query('SELECT id, doc FROM parcours'), pool.query('SELECT route, count(*)::int AS n FROM jaime GROUP BY route'),
         me ? pool.query('SELECT route FROM jaime WHERE qui = $1', [qui(me)]) : { rows: [] },
         me ? pool.query('SELECT cible FROM suivis WHERE qui = $1', [qui(me)]) : { rows: [] }]);
       // ponytail: tout d'un bloc ; paginer / filtrer par zone quand il y aura des milliers de parcours de membres
       return { membres: M.rows.map(m => ({ id: m.id, pseudo: m.pseudo, ...m.profil, since: +m.depuis, abonnes: m.abonnes })),
-        parcours: P.rows.map(p => ({ id: p.id, ...p.doc, jaime: p.jaime })),
+        parcours: P.rows.map(p => ({ id: p.id, ...p.doc })), jaime: Object.fromEntries(N.rows.map(r => [r.route, r.n])),
         moi: me ? { id: me, jaime: J.rows.map(r => r.route), suivis: S.rows.map(r => r.cible) } : null };
     },
     async '/membres/inscription'(req, b) {
@@ -103,6 +104,7 @@ export function commu({ pool, send, tooMany, ipOf, secret, adminKey }) {
       try {
         await c.query('BEGIN');
         for (const t of ['jaime', 'suivis', 'signalements']) await c.query(`DELETE FROM ${t} WHERE qui = $1`, [qui(me)]);
+        await c.query('DELETE FROM jaime WHERE route IN (SELECT id FROM parcours WHERE membre = $1)', [me]);
         await c.query('DELETE FROM membres WHERE id = $1', [me]);  // parcours, et ce qui y est attaché, partent en cascade
         await c.query('COMMIT');
       } catch (e) { await c.query('ROLLBACK'); throw e; } finally { c.release(); }
@@ -121,10 +123,13 @@ export function commu({ pool, send, tooMany, ipOf, secret, adminKey }) {
       const admin = isAdmin(b.cle), me = admin ? null : await who(req, b.auth);
       if (!admin && !me) return [403, 'refusé'];
       const r = await pool.query(admin ? 'DELETE FROM parcours WHERE id = $1' : 'DELETE FROM parcours WHERE id = $1 AND membre = $2', admin ? [String(b.id)] : [String(b.id), me]);
-      return r.rowCount ? { ok: true } : [404, 'introuvable'];
+      if (!r.rowCount) return [404, 'introuvable'];
+      await pool.query('DELETE FROM jaime WHERE route = $1', [String(b.id)]); return { ok: true };
     },
     async '/jaime'(req, b, me) {
-      await pool.query(b.on ? 'INSERT INTO jaime (route, qui) SELECT id, $2 FROM parcours WHERE id = $1 ON CONFLICT DO NOTHING' : 'DELETE FROM jaime WHERE route = $1 AND qui = $2', [String(b.route), qui(me)]);
+      const route = String(b.route || '');
+      if (b.on && !/^(osm|off)_[A-Za-z0-9_-]{4,80}$/.test(route) && !(await pool.query('SELECT 1 FROM parcours WHERE id = $1', [route])).rowCount) return [404, 'parcours introuvable'];
+      await pool.query(b.on ? 'INSERT INTO jaime (route, qui) VALUES ($1, $2) ON CONFLICT DO NOTHING' : 'DELETE FROM jaime WHERE route = $1 AND qui = $2', [route, qui(me)]);
       return { ok: true };
     },
     async '/suivre'(req, b, me) {

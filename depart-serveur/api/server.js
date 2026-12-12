@@ -5,7 +5,7 @@ import pg from 'pg';
 import { commu, MIGRATION } from './commu.js';
 
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
-const ORIGIN = process.env.ALLOWED_ORIGIN || '*';
+const ORIGINS = (process.env.ALLOWED_ORIGIN || '*').split(',');  // plusieurs origines possibles, séparées par des virgules (ex. le site + l'aperçu local)
 const SPORTS = /^[a-z]{2,12}$/;
 const MAX_BODY = 512 * 1024, MAX_PTS = 20000;
 
@@ -54,7 +54,8 @@ async function presence(req, res) {
 }
 
 const send = (res, code, body) => {
-  res.writeHead(code, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': ORIGIN, 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' });
+  const o = res.req && res.req.headers.origin, allow = ORIGINS.includes('*') ? '*' : ORIGINS.includes(o) ? o : ORIGINS[0];
+  res.writeHead(code, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': allow, 'Vary': 'Origin', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' });
   res.end(body ? JSON.stringify(body) : '');
 };
 

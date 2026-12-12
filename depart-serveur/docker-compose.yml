@@ -14,7 +14,7 @@ services:
     restart: unless-stopped
     environment:
       DATABASE_URL: postgres://depart:${POSTGRES_PASSWORD}@db:5432/depart
-      ALLOWED_ORIGIN: https://jessux.github.io
+      ALLOWED_ORIGIN: ${ALLOWED_ORIGIN:-https://jessux.github.io}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       BIP_MODEL: ${BIP_MODEL:-meta/muse-ember-1.1:free}
       COMMU_SECRET: ${COMMU_SECRET:?à définir dans .env (openssl rand -hex 32)}
