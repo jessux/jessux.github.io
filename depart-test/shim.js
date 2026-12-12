@@ -8,7 +8,7 @@
   const snapDoc = (id, data) => ({ id, data: () => JSON.parse(JSON.stringify(data)) });
   /* ---------- communauté : profils, parcours publiés, J'aime, abonnements, signalements sur le serveur (window.API_BASE) ----------
      Règles de confidentialité décidées avec l'utilisateur (voir depart-serveur/api/commu.js) : un pseudo + 6 mots, rien d'autre.
-     Restent sur le téléphone : âge, sorties faites (dones), notes (ratings), zone privée. */
+     Restent sur le téléphone : âge, historique des sorties (dates, temps), zone privée. Les « faits » et les notes partent en totaux sans auteur. */
   const API = () => window.API_BASE || '';
   const ls = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} } };
   const auth = () => { const code = ls.get('depart-code'); return code ? { id: uid, code } : undefined; };
@@ -28,7 +28,8 @@
   }
   setInterval(() => { if (!document.hidden) refresh(); }, 60e3);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
-  const R = () => remote || { membres: [], parcours: [], jaime: {}, moi: null };
+  const R = () => remote || { membres: [], parcours: [], jaime: {}, faits: {}, notes: {}, moi: null };
+  const localOf = c => Object.keys(store).filter(k => k.startsWith(c + '/') && !k.slice(c.length + 1).includes('/')).map(k => snapDoc(k.slice(c.length + 1), store[k]));
   const mine = () => R().moi || { jaime: [], suivis: [] };
   // vues « à la Firestore » reconstruites depuis le serveur : les J'aime et abonnés des autres sont des totaux, sans auteur
   const remoteDocs = {
@@ -40,6 +41,12 @@
       return Array.from({ length: Math.max(0, n - (my ? 1 : 0)) }, (_, i) => snapDoc(`anon${i}_${routeId}`, { routeId, uid: 'anon' })).concat(my ? [snapDoc('me_' + routeId, { routeId, uid })] : []); }),
     follows: () => R().membres.flatMap(m => { const my = mine().suivis.includes(m.id);
       return Array.from({ length: Math.max(0, m.abonnes - (my ? 1 : 0)) }, (_, i) => snapDoc(`anon${i}_${m.id}`, { from: 'anon', to: m.id })).concat(my ? [snapDoc(`${uid}_${m.id}`, { from: uid, to: m.id })] : []); }),
+    // mes sorties et mes notes : complètes, sur le téléphone ; celles des autres : des totaux / des notes sans auteur (on retire ma part)
+    dones: () => { const L = localOf('dones'), my = r => L.filter(d => d.data().uid === uid && d.data().routeId === r).length;
+      return L.concat(Object.entries(R().faits || {}).flatMap(([routeId, n]) => Array.from({ length: Math.max(0, n - my(routeId)) }, (_, i) => snapDoc(`anon${i}_${routeId}`, { routeId, uid: 'anon', at: 0 })))); },
+    ratings: () => { const L = localOf('ratings');
+      return L.concat(Object.entries(R().notes || {}).flatMap(([routeId, list]) => { const m = L.map(d => d.data()).find(x => x.uid === uid && !x.ride && x.routeId === routeId); let skip = !!(m && (m.diff || m.beauty));
+        return list.filter(([d, b]) => !(skip && d === (m.diff || 0) && b === (m.beauty || 0) && !(skip = false))).map(([diff, beauty], i) => snapDoc(`anon${i}_${routeId}`, { ride: '', routeId, uid: 'anon', diff, beauty, at: 0 })); })); },
     reports: () => mod ? mod.signalements.flatMap(s => Array.from({ length: s.n }, (_, i) => snapDoc(`anon${i}_${s.route}_${s.motif}`, { r: { [s.route]: { reason: s.motif, at: 0 } } }))) : []
   };
   const isRemote = c => API() && remoteDocs[c];
@@ -94,10 +101,18 @@
       return {
         async set(v) {
           if (remoteW) { if (!auth() && c !== 'config') throw new Error('pseudo requis'); return remoteSet(p, JSON.parse(JSON.stringify(v))); }
+          if (API() && auth() && c === 'dones' && !store[p] && v.routeId) call('/faits', { auth: auth(), route: v.routeId, d: 1 }).then(() => fresh({ faits: { ...R().faits, [v.routeId]: (R().faits[v.routeId] || 0) + 1 } })).catch(() => {});
+          if (API() && auth() && c === 'ratings' && !v.ride && v.routeId) call('/noter', { auth: auth(), route: v.routeId, diff: v.diff || 0, beauty: v.beauty || 0 }).then(refresh).catch(() => {});
           if (API() && c === 'reports' && auth()) for (const [route, x] of Object.entries(v.r || {})) if (!(store[p] && store[p].r && store[p].r[route])) await call('/signaler', { auth: auth(), route, motif: x.reason });
           store[p] = JSON.parse(JSON.stringify(v)); persist(); notify();
         },
-        async delete() { if (remoteW) return remoteDelete(p); delete store[p]; persist(); notify(); },
+        async delete() {
+          if (remoteW) return remoteDelete(p);
+          const old = store[p];
+          if (API() && auth() && old && old.routeId && c === 'dones') call('/faits', { auth: auth(), route: old.routeId, d: -1 }).then(() => fresh({ faits: { ...R().faits, [old.routeId]: Math.max(0, (R().faits[old.routeId] || 1) - 1) } })).catch(() => {});
+          if (API() && auth() && old && old.routeId && c === 'ratings' && !old.ride) call('/noter', { auth: auth(), route: old.routeId, diff: 0, beauty: 0 }).then(refresh).catch(() => {});
+          delete store[p]; persist(); notify();
+        },
         onSnapshot(cb) { const f = () => { const d = local(); cb({ exists: d !== undefined, data: () => d && JSON.parse(JSON.stringify(d)) }); }; subs.add(f); f(); return () => subs.delete(f); }
       };
     }
