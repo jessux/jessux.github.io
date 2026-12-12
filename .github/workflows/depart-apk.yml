@@ -50,7 +50,7 @@ jobs:
           # Clés d'accès : Credential Manager + lien vers le site (le site publie /.well-known/assetlinks.json avec l'empreinte du certificat)
           sed -i 's#</resources>#    <string name="asset_statements" translatable="false">[{\\"include\\": \\"https://jessux.github.io/.well-known/assetlinks.json\\"}]</string>\n</resources>#' android/app/src/main/res/values/strings.xml
           sed -i 's#</application>#    <meta-data android:name="asset_statements" android:resource="@string/asset_statements" />\n    </application>#' android/app/src/main/AndroidManifest.xml
-          sed -i '0,/^dependencies {/s//&\n    implementation "androidx.credentials:credentials:1.5.0"\n    implementation "androidx.credentials:credentials-play-services-auth:1.5.0"/' android/app/build.gradle
+          sed -i '0,/^dependencies {/s//&\n    implementation "androidx.webkit:webkit:$androidxWebkitVersion"\n    implementation "androidx.credentials:credentials:1.5.0"\n    implementation "androidx.credentials:credentials-play-services-auth:1.5.0"/' android/app/build.gradle
           grep -q asset_statements android/app/src/main/AndroidManifest.xml && grep -q credentials-play-services-auth android/app/build.gradle && grep asset_statements android/app/src/main/res/values/strings.xml
           cp -r ../depart-app/assets assets
           npx -y @capacitor/assets generate --android --iconBackgroundColor '#12161C' --iconBackgroundColorDark '#12161C' --splashBackgroundColor '#12161C' --splashBackgroundColorDark '#12161C'
