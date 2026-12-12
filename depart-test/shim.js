@@ -165,10 +165,23 @@
   // membres à 6 mots : la sauvegarde s'active toute seule (les mots sont sur le téléphone)
   function bkAuto() { const a = auth(); if (autoTried || ls.get('depart-bk-ok') || !a || !a.code) return; autoTried = true; fromWords(a.code, uid).then(m => bkOpen(a, { mots: m })).catch(() => {}); }
   /** Clé d'accès : assertion vérifiée par le serveur + sortie PRF (si l'appareil la donne ; elle ne part jamais au serveur). */
+  // conversions JSON ↔ binaire faites ici : les WebView Android n'ont pas toutes parseCreationOptionsFromJSON / toJSON (arrivés avec Chrome 129)
+  const ids = l => (l || []).map(c => ({ ...c, id: u8(c.id) }));
+  const parseCreate = o => ({ ...o, challenge: u8(o.challenge), user: { ...o.user, id: u8(o.user.id) }, excludeCredentials: ids(o.excludeCredentials) });
+  const parseGet = o => ({ ...o, challenge: u8(o.challenge), allowCredentials: ids(o.allowCredentials) });
+  function credJSON(c) {  // sans les résultats d'extension : la sortie PRF ne doit jamais partir au serveur
+    const r = c.response, j = { id: c.id, rawId: b64u(c.rawId), type: c.type, clientExtensionResults: {}, response: { clientDataJSON: b64u(r.clientDataJSON) } };
+    if (r.attestationObject) Object.assign(j.response, { attestationObject: b64u(r.attestationObject), transports: r.getTransports ? r.getTransports() : [] });
+    else Object.assign(j.response, { authenticatorData: b64u(r.authenticatorData), signature: b64u(r.signature), userHandle: r.userHandle ? b64u(r.userHandle) : undefined });
+    return j;
+  }
+  // clé d'accès proposée seulement si l'appareil a un authentificateur intégré (empreinte, visage, code) utilisable dans cette page
+  let cleDispo = false;
+  try { PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(v => { cleDispo = !!v; notify(); }, () => {}); } catch (e) {}
   async function keyGet() {
-    const pk = PublicKeyCredential.parseRequestOptionsFromJSON(await call('/cle/options', {}));
+    const pk = parseGet(await call('/cle/options', {}));
     pk.extensions = { ...(pk.extensions || {}), prf: { eval: { first: PRF } } };
-    const c = await navigator.credentials.get({ publicKey: pk }), json = c.toJSON(); json.clientExtensionResults = {};
+    const c = await navigator.credentials.get({ publicKey: pk }), json = credJSON(c);
     const j = await call('/cle/connexion', { cle: json }), p = c.getClientExtensionResults().prf, f = p && p.results && p.results.first;
     return { j, prf: f ? new Uint8Array(f) : null };
   }
@@ -177,13 +190,13 @@
     registered: () => !!auth(),
     words: () => (ls.get('depart-code') || '').split(' ').filter(Boolean),
     // clé d'accès (passkey) : la clé secrète reste dans le téléphone (synchronisée par le gestionnaire de mots de passe), le serveur n'a que la clé publique
-    cleOk: () => !!(window.PublicKeyCredential && PublicKeyCredential.parseCreationOptionsFromJSON && navigator.credentials),
+    cleOk: () => cleDispo,
     withKey: () => !!ls.get('depart-jeton'),
     async registerKey(pseudo, profil) {
       const { age, ...rest } = profil;
-      const pk = PublicKeyCredential.parseCreationOptionsFromJSON(await call('/cle/options', { pseudo }));
+      const pk = parseCreate(await call('/cle/options', { pseudo }));
       pk.extensions = { ...(pk.extensions || {}), prf: { eval: { first: PRF } } };
-      const c = await navigator.credentials.create({ publicKey: pk }), json = c.toJSON(); json.clientExtensionResults = {};
+      const c = await navigator.credentials.create({ publicKey: pk }), json = credJSON(c);
       const j = await call('/membres/inscription', { id: uid, pseudo, profil: rest, cle: json });
       ls.set('depart-jeton', j.jeton); store['private/me'] = { age }; persist();
       const p = c.getClientExtensionResults().prf, f = p && p.results && p.results.first;  // certains appareils donnent la sortie PRF dès la création
