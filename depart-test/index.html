@@ -1028,13 +1028,14 @@ async function liveStop() {
   shareTrace(L, km, ms);
   live = { ...L, done: { km, ms } }; coach(`Bravo ${L.prenom} ! ${nf(km, 1)} kilomètres en ${clock(ms)}. +5 points. Et si tu lançais un défi à un ami ?`); render();
 }
-// Envoi anonyme : sans identifiant, 300 m coupés au début et à la fin (protège le domicile).
+// Envoi anonyme : sans identifiant, 300 m coupés au début et à la fin, et la zone privée retirée (comme pour les parcours publiés).
+const TRACE_TXT = 'Tes sorties suivies en direct partent sans pseudo ni identifiant. Avant l\'envoi, ton téléphone retire les 300 premiers et derniers mètres, et tout ce qui passe dans ta zone privée. Regroupées avec celles des autres, elles aident les collectivités à améliorer pistes cyclables et sentiers.';
 function shareTrace(L, km, ms) {
   if (!TRACES_URL || !traceShareOn()) return;
   const p = L.pts || []; let a = 0, b = p.length - 1, d = 0;
   while (a < b && d < 0.3) d += hav(p[a], p[++a]);
   d = 0; while (b > a && d < 0.3) d += hav(p[b - 1], p[b--]);
-  const pts = p.slice(a, b + 1); if (pts.length < 2) return;
+  const pts = p.slice(a, b + 1).filter(outZone); if (pts.length < 2) return;
   fetch(TRACES_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sport: normSport(L.sport), heure: new Date(L.t0).toISOString(), km, sec: Math.round(ms / 1000), pts }) }).catch(() => {});
 }
 function liveQuit() { const id = live && live.rid; liveEnd(); live = null; liveSpeech.cancel(); if (id) go({ name: 'rv', id }, false); else go({ name: 'list' }, false); }
@@ -1093,7 +1094,7 @@ function liveView() {
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0"><button class="btn" data-act="livePause" style="min-height:56px">${live.paused ? '▶ Reprendre' : '⏸ Pause'}</button><button class="btn" data-act="liveMusic" style="min-height:56px">🎵 Musique</button></div>
   <button class="btn p wide" data-act="liveStop" style="min-height:60px;font-size:18px">🏁 Terminer</button>
   <p class="small mute">${window.__bgGps ? 'Vous pouvez verrouiller le téléphone ou changer d\'appli : le suivi continue, une notification « Départ suit votre sortie » le rappelle.' : 'Gardez Départ ouvert à l\'écran : un site web ne peut pas suivre le GPS quand le téléphone est verrouillé ou l\'appli en arrière-plan. Installez l\'appli Android pour un suivi écran éteint.'} Montres et capteurs : pas encore connectés.${TRACES_URL && traceShareOn() ? ' Ta trace est partagée anonymement (sans pseudo, début et fin masqués) ; désactivable dans ton profil.' : ''}</p>
-  ${TRACES_URL && !traceChoice() ? `<div class="card"><b>Partager anonymement tes traces ?</b><p class="small mute" style="margin:4px 0 10px">Sans pseudo ni identifiant, les 300 premiers et derniers mètres supprimés. Regroupées avec celles des autres, elles aident les collectivités à améliorer pistes cyclables et sentiers. Modifiable à tout moment dans ton profil.</p>
+  ${TRACES_URL && !traceChoice() ? `<div class="card"><b>Partager anonymement tes traces ?</b><p class="small mute" style="margin:4px 0 10px">${TRACE_TXT} Modifiable à tout moment dans ton profil.</p>
     <button class="btn sm p" data-act="traceYes">Oui, je partage</button> <button class="btn sm" data-act="traceNo">Non merci</button></div>` : ''}`;
 }
 
@@ -1519,7 +1520,7 @@ function profileView() {
       : departCommu.withKey() ? '<p class="small" style="margin:0 0 8px">Pas encore active.</p><button class="btn sm" data-act="bkKey">L\'activer avec ma clé d\'accès</button>' : '<p class="small" style="margin:0">Activation en cours…</p>'}</div>` : ''}
   ${reg && !departCommu.withKey() ? `<div class="card"><b>Mes 6 mots</b><p class="small mute" style="margin:4px 0 10px">Ils te permettent de retrouver ton pseudo sur un autre téléphone. Ne les donne à personne.</p><button class="btn sm" data-act="wordsShow">Revoir mes 6 mots</button></div>` : ''}
   <div class="card"><b>🏠 Zone privée (domicile)</b>
-    <p class="small mute" style="margin:4px 0 10px">Avant chaque publication, ton téléphone retire du tracé tout ce qui passe dans ce cercle. Sa position ne quitte jamais le téléphone, et son centre est décalé au hasard pour qu'on ne puisse pas retrouver ta porte.</p>
+    <p class="small mute" style="margin:4px 0 10px">Avant chaque envoi (parcours publiés et traces anonymes), ton téléphone retire de tes tracés tout ce qui passe dans ce cercle. Le cercle ne quitte jamais le téléphone, et son centre est décalé au hasard pour qu'on ne puisse pas retrouver ta porte.</p>
     ${z ? `<p class="small" style="margin:0 0 8px">✅ Active · rayon ${nf(z.r)} m</p>` : '<p class="small" style="margin:0 0 8px">Aucune zone pour l\'instant.</p>'}
     <div class="row" style="gap:6px;flex-wrap:wrap">
       <button class="btn sm" data-act="zoneHere">${z ? 'Déplacer à ma position' : 'Je suis chez moi : la placer ici'}</button>
@@ -1529,8 +1530,8 @@ function profileView() {
     ${z ? `<p class="small mute" style="margin:10px 0 4px">Rayon :</p><div class="chips" style="margin-top:0">${[500, 800, 1000, 1500, 2000].map(r => `<button type="button" class="chip" data-act="zoneR" data-id="${r}" aria-pressed="${r === z.r}">${nf(r)} m</button>`).join('')}</div>` : ''}
     ${view.zoneMap ? '<div id="zoneMap" class="map real" style="height:260px;margin-top:10px"></div><p class="small mute">Touche la carte à l\'emplacement de chez toi.</p>' : ''}
   </div>
-  ${TRACES_URL ? `<div class="card"><b>Partage anonyme des traces GPS</b><p class="small mute" style="margin:4px 0 10px">Si vous l'activez, vos sorties suivies en direct sont envoyées sans pseudo ni identifiant, les 300 premiers et derniers mètres supprimés. Elles servent, regroupées avec celles des autres, à aider les collectivités (pistes cyclables, sentiers).</p>
-    <button class="btn sm" data-act="traceShare" aria-pressed="${traceShareOn()}">${traceShareOn() ? '✅ Partage activé : clique pour désactiver' : 'Partage désactivé : clique pour activer'}</button></div>` : ''}
+  ${TRACES_URL ? `<div class="card"><b>🛰️ Partage anonyme des traces GPS</b><p class="small mute" style="margin:4px 0 10px">${TRACE_TXT}</p>
+    <button class="btn sm" data-act="traceShare" aria-pressed="${traceShareOn()}">${traceShareOn() ? '✅ Activé sur ce téléphone · touche pour désactiver' : 'Désactivé · touche pour activer'}</button></div>` : ''}
   ${p.pseudo || reg ? `<div class="card"><b>Tout supprimer</b><p class="small mute" style="margin:4px 0 10px">Efface tout de suite et pour de bon ton pseudo, tes parcours publiés, tes J'aime et tes abonnements, sur le serveur et sur ce téléphone. Ton pseudo redevient libre. Aussi possible depuis le web : jessux.github.io/depart-test/supprimer.html</p>
     ${view.confirmPf ? '<button class="btn sm" data-act="profileDelYes" style="color:#C0392B;border-color:#C0392B">Oui, tout supprimer définitivement</button> <button class="btn sm" data-act="profileDelNo">Annuler</button>' : '<button class="btn sm" data-act="profileDel">Tout supprimer</button>'}</div>` : ''}`;
 }
@@ -1551,9 +1552,11 @@ const zoneGet = () => { try { return JSON.parse(localStorage.getItem('depart-zon
 function zonePut(la, lo, r) { const o = zoneGet(), keep = o && r && hav([la, lo], [o.la, o.lo]) < 0.05;
   localStorage.setItem('depart-zone', JSON.stringify({ la, lo, r: r || (o && o.r) || 800, b: keep ? o.b : Math.random() * 2 * Math.PI, k: keep ? o.k : 0.25 + 0.5 * Math.random() })); }
 function zoneCenter(z) { const d = z.r * z.k / 111320; return [z.la + d * Math.cos(z.b), z.lo + d * Math.sin(z.b) / Math.cos(z.la * Math.PI / 180)]; }
+/** Vrai si le point [la, lo] est hors de la zone privée (ou s'il n'y a pas de zone). */
+function outZone(a) { const z = zoneGet(); return !z || !isFinite(a[0]) || hav(zoneCenter(z), a) * 1000 >= z.r; }
 /** Retire du tracé tous les points dans la zone privée ; renvoie la chaîne de tracé (inchangée sans zone). */
-function zoneTrim(track) { const z = zoneGet(); if (!z || !track) return track; const c = zoneCenter(z);
-  return track.split(';').filter(t => { const a = t.split(',').map(Number); return !(isFinite(a[0]) && hav(c, a) * 1000 < z.r); }).join(';'); }
+function zoneTrim(track) { if (!zoneGet() || !track) return track;
+  return track.split(';').filter(t => outZone(t.split(',').map(Number))).join(';'); }
 function zoneMapDraw() {
   const el = $('#zoneMap'); if (!el || el.dataset.on || !window.L) return; el.dataset.on = 1;
   const z = zoneGet(), m = L.map(el).setView(z ? [z.la, z.lo] : here ? [here.la, here.lo] : [46.6, 2.4], z || here ? 15 : 5); baseMap(m, 19);
