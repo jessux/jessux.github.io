@@ -8,6 +8,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.widget.Toast;
+import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
 import com.getcapacitor.BridgeActivity;
 import java.io.ByteArrayOutputStream;
@@ -26,6 +27,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle state) {
         super.onCreate(state);
+        EdgeToEdge.enable(this);  // Capacitor 9 : obligatoire ; la page reste entre les barres (pas de viewport-fit=cover)
         // ponytail: ignore la taille de police d'Android (sinon tout est zoomé à 130 %+) ; remettre un plafond (ex. 115) si on veut la respecter un peu
         getBridge().getWebView().getSettings().setTextZoom(100);
         // bouton retour : le site revient à sa page précédente (departBack) ; il ne ferme l'appli que depuis l'accueil
