@@ -56,7 +56,7 @@ jobs:
           cd android && ./gradlew assembleDebug --no-daemon -q
           cp app/build/outputs/apk/debug/app-debug.apk ../../depart.apk
           "$(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner" verify --print-certs ../../depart.apk | grep SHA-256 || true
-      - name: APK de test (branche autre que main : pas de release, les téléphones ne s'y mettent pas à jour)
+      - name: APK de test, sans release hors de main (les téléphones ne s'y mettent pas à jour)
         if: github.ref != 'refs/heads/main'
         uses: actions/upload-artifact@v4
         with: { name: depart-apk, path: depart.apk }
