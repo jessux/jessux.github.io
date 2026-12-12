@@ -7,9 +7,23 @@ import android.content.pm.PackageInstaller;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.CancellationSignal;
+import android.webkit.JavascriptInterface;
 import android.widget.Toast;
 import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
+import androidx.credentials.CreateCredentialResponse;
+import androidx.credentials.CreatePublicKeyCredentialRequest;
+import androidx.credentials.CreatePublicKeyCredentialResponse;
+import androidx.credentials.Credential;
+import androidx.credentials.CredentialManager;
+import androidx.credentials.CredentialManagerCallback;
+import androidx.credentials.GetCredentialRequest;
+import androidx.credentials.GetCredentialResponse;
+import androidx.credentials.GetPublicKeyCredentialOption;
+import androidx.credentials.PublicKeyCredential;
+import androidx.credentials.exceptions.CreateCredentialException;
+import androidx.credentials.exceptions.GetCredentialException;
 import androidx.webkit.WebSettingsCompat;
 import androidx.webkit.WebViewFeature;
 import com.getcapacitor.BridgeActivity;
@@ -19,7 +33,10 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.Collections;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executor;
+import org.json.JSONObject;
 
 /** Copié par .github/workflows/depart-apk.yml à la place du MainActivity généré par Capacitor. */
 public class MainActivity extends BridgeActivity {
@@ -36,6 +53,8 @@ public class MainActivity extends BridgeActivity {
         // clés d'accès (passkeys) dans la page : le lien appli ↔ jessux.github.io est prouvé par /.well-known/assetlinks.json (empreinte du certificat de l'APK)
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_AUTHENTICATION))
             WebSettingsCompat.setWebAuthenticationSupport(getBridge().getWebView().getSettings(), WebSettingsCompat.WEB_AUTHENTICATION_SUPPORT_FOR_APP);
+        // clés d'accès en natif (Credential Manager) : la WebView renvoie NotReadableError sur certains téléphones, Chrome et l'appel natif non
+        getBridge().getWebView().addJavascriptInterface(new Passkeys(), "DepartPasskey");
         // bouton retour : le site revient à sa page précédente (departBack) ; il ne ferme l'appli que depuis l'accueil
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() {
@@ -43,6 +62,40 @@ public class MainActivity extends BridgeActivity {
             }
         });
         if (!installResult(getIntent())) update();
+    }
+
+    /** window.DepartPasskey.create/get(id, optionsJSON) → window.departPasskeyDone(id, réponseJSON | null, erreur | null). Seulement depuis jessux.github.io. */
+    private class Passkeys {
+        private final Executor ui = r -> runOnUiThread(r);
+        @JavascriptInterface public void create(final String id, final String json) {
+            runOnUiThread(() -> {
+                if (!fromSite()) { done(id, null, "page non autorisée"); return; }
+                CredentialManager.create(MainActivity.this).createCredentialAsync(MainActivity.this, new CreatePublicKeyCredentialRequest(json), new CancellationSignal(), ui,
+                    new CredentialManagerCallback<CreateCredentialResponse, CreateCredentialException>() {
+                        @Override public void onResult(CreateCredentialResponse r) { done(id, ((CreatePublicKeyCredentialResponse) r).getRegistrationResponseJson(), null); }
+                        @Override public void onError(CreateCredentialException e) { done(id, null, e.getType() + " " + e.getMessage()); }
+                    });
+            });
+        }
+        @JavascriptInterface public void get(final String id, final String json) {
+            runOnUiThread(() -> {
+                if (!fromSite()) { done(id, null, "page non autorisée"); return; }
+                GetCredentialRequest req = new GetCredentialRequest(Collections.singletonList(new GetPublicKeyCredentialOption(json)));
+                CredentialManager.create(MainActivity.this).getCredentialAsync(MainActivity.this, req, new CancellationSignal(), ui,
+                    new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
+                        @Override public void onResult(GetCredentialResponse r) {
+                            Credential c = r.getCredential();
+                            if (c instanceof PublicKeyCredential) done(id, ((PublicKeyCredential) c).getAuthenticationResponseJson(), null); else done(id, null, "pas une clé d'accès");
+                        }
+                        @Override public void onError(GetCredentialException e) { done(id, null, e.getType() + " " + e.getMessage()); }
+                    });
+            });
+        }
+    }
+    private boolean fromSite() { String u = getBridge().getWebView().getUrl(); return u != null && u.startsWith("https://jessux.github.io/"); }
+    private void done(String id, String json, String err) {
+        final String js = "window.departPasskeyDone && departPasskeyDone(" + JSONObject.quote(id) + "," + (json == null ? "null" : JSONObject.quote(json)) + "," + (err == null ? "null" : JSONObject.quote(err)) + ")";
+        runOnUiThread(() -> getBridge().getWebView().evaluateJavascript(js, null));
     }
 
     private void toast(final String t) {

@@ -176,8 +176,8 @@
     return j;
   }
   // clé d'accès proposée seulement si l'appareil a un authentificateur intégré (empreinte, visage, code) utilisable dans cette page
-  let cleDispo = false;
-  try { PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(v => { cleDispo = !!v; notify(); }, () => {}); } catch (e) {}
+  let cleDispo = !!window.DepartPasskey;
+  if (!cleDispo) try { PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(v => { cleDispo = !!v; notify(); }, () => {}); } catch (e) {}
   /** create / get avec l'extension PRF (pour la sauvegarde) ; si l'appareil la refuse, on réessaie sans (la sauvegarde passera par les 6 mots de secours). */
   // ponytail: rapport temporaire (nom + message d'erreur + version de la WebView, rien sur la personne) pour diagnostiquer l'APK
   const diag = (what, e) => { try { call('/diag', { t: `${what} ${e && e.name}: ${e && e.message} | ${(navigator.userAgent.match(/Chrome\/[\d.]+|DepartApp\/\d+/g) || []).join(' ')}` }).catch(() => {}); } catch (x) {} };
@@ -188,10 +188,32 @@
       try { return await navigator.credentials[kind]({ publicKey: pk }); } catch (e2) { diag(kind + ' sans prf', e2); throw e2; }
     }
   }
+  // dans l'APK : Credential Manager d'Android en natif (MainActivity, window.DepartPasskey) ; il prend et rend du JSON WebAuthn
+  const pend = {};
+  window.departPasskeyDone = (id, json, err) => { const p = pend[id]; delete pend[id]; if (!p) return;
+    if (err) { const e = new Error(err); e.name = /CANCEL/i.test(err) ? 'NotAllowedError' : 'NativeError'; p.reject(e); } else p.resolve(JSON.parse(json)); };
+  const native = (kind, o) => new Promise((resolve, reject) => { const id = Math.random().toString(36).slice(2); pend[id] = { resolve, reject }; DepartPasskey[kind](id, JSON.stringify(o)); });
+  async function nativePrf(kind, o) {
+    try { return await native(kind, { ...o, extensions: { ...(o.extensions || {}), prf: { eval: { first: b64u(PRF) } } } }); }
+    catch (e) {
+      diag('natif ' + kind + ' avec prf', e); if (e.name === 'NotAllowedError') throw e;
+      try { return await native(kind, o); } catch (e2) { diag('natif ' + kind + ' sans prf', e2); throw e2; }
+    }
+  }
+  /** Cérémonie complète : { json à envoyer au serveur (sans résultats d'extension), prf : sortie PRF ou null }. */
+  async function ceremony(kind, o) {
+    if (window.DepartPasskey) {
+      const r = await nativePrf(kind, o), x = r.clientExtensionResults || {}, f = x.prf && x.prf.results && x.prf.results.first;
+      r.clientExtensionResults = {}; return { json: r, prf: f ? u8(f) : null };
+    }
+    const c = await withPrf(kind, kind === 'create' ? parseCreate(o) : parseGet(o));
+    let json; try { json = credJSON(c); } catch (e) { diag('credJSON', e); throw e; }
+    const p = c.getClientExtensionResults && c.getClientExtensionResults().prf, f = p && p.results && p.results.first;
+    return { json, prf: f ? new Uint8Array(f) : null };
+  }
   async function keyGet() {
-    const c = await withPrf('get', parseGet(await call('/cle/options', {}))), json = credJSON(c);
-    const j = await call('/cle/connexion', { cle: json }), p = c.getClientExtensionResults && c.getClientExtensionResults().prf, f = p && p.results && p.results.first;
-    return { j, prf: f ? new Uint8Array(f) : null };
+    const { json, prf } = await ceremony('get', await call('/cle/options', {}));
+    return { j: await call('/cle/connexion', { cle: json }), prf };
   }
 
   window.departCommu = {
@@ -202,12 +224,10 @@
     withKey: () => !!ls.get('depart-jeton'),
     async registerKey(pseudo, profil) {
       const { age, ...rest } = profil;
-      const c = await withPrf('create', parseCreate(await call('/cle/options', { pseudo })));
-      let json; try { json = credJSON(c); } catch (e) { diag('credJSON', e); throw e; }
+      const { json, prf } = await ceremony('create', await call('/cle/options', { pseudo }));
       const j = await call('/membres/inscription', { id: uid, pseudo, profil: rest, cle: json });
       ls.set('depart-jeton', j.jeton); store['private/me'] = { age }; persist();
-      const p = c.getClientExtensionResults && c.getClientExtensionResults().prf, f = p && p.results && p.results.first;  // certains appareils donnent la sortie PRF dès la création
-      if (f) try { await bkOpen(auth(), { cle: new Uint8Array(f) }); } catch (e) {}
+      if (prf) try { await bkOpen(auth(), { cle: prf }); } catch (e) {}  // certains appareils donnent la sortie PRF dès la création
       await refresh();
     },
     async loginKey() {
