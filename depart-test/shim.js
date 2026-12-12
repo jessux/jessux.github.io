@@ -179,9 +179,14 @@
   let cleDispo = false;
   try { PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(v => { cleDispo = !!v; notify(); }, () => {}); } catch (e) {}
   /** create / get avec l'extension PRF (pour la sauvegarde) ; si l'appareil la refuse, on réessaie sans (la sauvegarde passera par les 6 mots de secours). */
+  // ponytail: rapport temporaire (nom + message d'erreur + version de la WebView, rien sur la personne) pour diagnostiquer l'APK
+  const diag = (what, e) => { try { call('/diag', { t: `${what} ${e && e.name}: ${e && e.message} | ${(navigator.userAgent.match(/Chrome\/[\d.]+|DepartApp\/\d+/g) || []).join(' ')}` }).catch(() => {}); } catch (x) {} };
   async function withPrf(kind, pk) {
     try { return await navigator.credentials[kind]({ publicKey: { ...pk, extensions: { ...(pk.extensions || {}), prf: { eval: { first: PRF } } } } }); }
-    catch (e) { if (e.name === 'NotAllowedError' || e.name === 'AbortError') throw e; return navigator.credentials[kind]({ publicKey: pk }); }
+    catch (e) {
+      diag(kind + ' avec prf', e); if (e.name === 'NotAllowedError' || e.name === 'AbortError') throw e;
+      try { return await navigator.credentials[kind]({ publicKey: pk }); } catch (e2) { diag(kind + ' sans prf', e2); throw e2; }
+    }
   }
   async function keyGet() {
     const c = await withPrf('get', parseGet(await call('/cle/options', {}))), json = credJSON(c);
@@ -197,7 +202,8 @@
     withKey: () => !!ls.get('depart-jeton'),
     async registerKey(pseudo, profil) {
       const { age, ...rest } = profil;
-      const c = await withPrf('create', parseCreate(await call('/cle/options', { pseudo }))), json = credJSON(c);
+      const c = await withPrf('create', parseCreate(await call('/cle/options', { pseudo })));
+      let json; try { json = credJSON(c); } catch (e) { diag('credJSON', e); throw e; }
       const j = await call('/membres/inscription', { id: uid, pseudo, profil: rest, cle: json });
       ls.set('depart-jeton', j.jeton); store['private/me'] = { age }; persist();
       const p = c.getClientExtensionResults && c.getClientExtensionResults().prf, f = p && p.results && p.results.first;  // certains appareils donnent la sortie PRF dès la création
