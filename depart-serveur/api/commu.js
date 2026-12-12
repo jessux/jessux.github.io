@@ -67,7 +67,11 @@ export function commu({ pool, send, tooMany, ipOf, secret, adminKey, origins = [
   const failedTooOften = req => (fails.get(ipOf(req)) || 0) >= 20;
 
   // clés d'accès (WebAuthn) : l'identifiant de site (rpID) est le domaine de la page qui appelle, s'il fait partie des origines autorisées
-  const rp = req => { const o = req.headers.origin; return o && origins.includes(o) ? { expectedOrigin: o, expectedRPID: new URL(o).hostname } : null; };
+  // dans l'APK, Android peut signer au nom de l'appli : origine « android:apk-key-hash:<sha256 du certificat> » au lieu du site
+  // (empreintes des certificats de signature ; ajouter celui de Google Play le jour de la publication sur le Store)
+  const APK = ['4f1d6a2b9f96fbcdfcf76eb02d6c6c3c10f752f6bb24dee3689772e7d0ce84e6'].map(h => 'android:apk-key-hash:' + Buffer.from(h, 'hex').toString('base64url'));
+  const rp = req => { const o = req.headers.origin; return o && origins.includes(o) ? { expectedOrigin: [o, ...APK], expectedRPID: new URL(o).hostname } : null; };
+  const why = (what, e) => console.error('clé d\'accès refusée (' + what + ') :', e.message);  // la raison seulement, rien sur la personne
   const defis = new Map();  // défi → expiration ; à usage unique
   const defiOk = c => { const t = defis.get(c); defis.delete(c); return !!t && t > Date.now(); };
   setInterval(() => { for (const [c, t] of defis) if (t < Date.now()) defis.delete(c); }, 60e3).unref();
@@ -124,7 +128,7 @@ export function commu({ pool, send, tooMany, ipOf, secret, adminKey, origins = [
       let cred = null;
       if (b.cle) {
         const r = rp(req); if (!r) return [400, 'origine inconnue'];
-        try { const v = await verifyRegistrationResponse({ response: b.cle, expectedChallenge: defiOk, ...r, requireUserVerification: false }); cred = v.verified && v.registrationInfo.credential; } catch (e) {}
+        try { const v = await verifyRegistrationResponse({ response: b.cle, expectedChallenge: defiOk, ...r, requireUserVerification: false }); cred = v.verified && v.registrationInfo.credential; } catch (e) { why('création', e); }
         if (!cred) return [403, 'clé refusée'];
       }
       const sel = code && crypto.randomBytes(16).toString('hex'), m = [id, b.pseudo.trim(), clePseudo(b.pseudo), code && await hash(code, sel), sel, profil(b.profil || {}), mois(Date.now())];
@@ -140,7 +144,7 @@ export function commu({ pool, send, tooMany, ipOf, secret, adminKey, origins = [
       const r = rp(req), c = r && b.cle && typeof b.cle.id === 'string' && (await pool.query('SELECT id, membre, cle, compteur FROM cles WHERE id = $1', [b.cle.id])).rows[0];
       let v = null;
       if (c) try { v = await verifyAuthenticationResponse({ response: b.cle, expectedChallenge: defiOk, ...r, requireUserVerification: false,
-        credential: { id: c.id, publicKey: Buffer.from(c.cle, 'base64url'), counter: +c.compteur } }); } catch (e) {}
+        credential: { id: c.id, publicKey: Buffer.from(c.cle, 'base64url'), counter: +c.compteur } }); } catch (e) { why('connexion', e); }
       if (!v || !v.verified) { fail(req); return [403, 'clé inconnue ou refusée']; }
       await pool.query('UPDATE cles SET compteur = $2 WHERE id = $1', [c.id, v.authenticationInfo.newCounter]);
       return { id: c.membre, jeton: jeton(c.membre), profil: await moi(c.membre) };
