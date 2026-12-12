@@ -178,11 +178,14 @@
   // clé d'accès proposée seulement si l'appareil a un authentificateur intégré (empreinte, visage, code) utilisable dans cette page
   let cleDispo = false;
   try { PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(v => { cleDispo = !!v; notify(); }, () => {}); } catch (e) {}
+  /** create / get avec l'extension PRF (pour la sauvegarde) ; si l'appareil la refuse, on réessaie sans (la sauvegarde passera par les 6 mots de secours). */
+  async function withPrf(kind, pk) {
+    try { return await navigator.credentials[kind]({ publicKey: { ...pk, extensions: { ...(pk.extensions || {}), prf: { eval: { first: PRF } } } } }); }
+    catch (e) { if (e.name === 'NotAllowedError' || e.name === 'AbortError') throw e; return navigator.credentials[kind]({ publicKey: pk }); }
+  }
   async function keyGet() {
-    const pk = parseGet(await call('/cle/options', {}));
-    pk.extensions = { ...(pk.extensions || {}), prf: { eval: { first: PRF } } };
-    const c = await navigator.credentials.get({ publicKey: pk }), json = credJSON(c);
-    const j = await call('/cle/connexion', { cle: json }), p = c.getClientExtensionResults().prf, f = p && p.results && p.results.first;
+    const c = await withPrf('get', parseGet(await call('/cle/options', {}))), json = credJSON(c);
+    const j = await call('/cle/connexion', { cle: json }), p = c.getClientExtensionResults && c.getClientExtensionResults().prf, f = p && p.results && p.results.first;
     return { j, prf: f ? new Uint8Array(f) : null };
   }
 
@@ -194,12 +197,10 @@
     withKey: () => !!ls.get('depart-jeton'),
     async registerKey(pseudo, profil) {
       const { age, ...rest } = profil;
-      const pk = parseCreate(await call('/cle/options', { pseudo }));
-      pk.extensions = { ...(pk.extensions || {}), prf: { eval: { first: PRF } } };
-      const c = await navigator.credentials.create({ publicKey: pk }), json = credJSON(c);
+      const c = await withPrf('create', parseCreate(await call('/cle/options', { pseudo }))), json = credJSON(c);
       const j = await call('/membres/inscription', { id: uid, pseudo, profil: rest, cle: json });
       ls.set('depart-jeton', j.jeton); store['private/me'] = { age }; persist();
-      const p = c.getClientExtensionResults().prf, f = p && p.results && p.results.first;  // certains appareils donnent la sortie PRF dès la création
+      const p = c.getClientExtensionResults && c.getClientExtensionResults().prf, f = p && p.results && p.results.first;  // certains appareils donnent la sortie PRF dès la création
       if (f) try { await bkOpen(auth(), { cle: new Uint8Array(f) }); } catch (e) {}
       await refresh();
     },

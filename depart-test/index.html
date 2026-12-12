@@ -28,7 +28,7 @@ button{cursor:pointer}
 <link rel="icon" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="theme-color" content="#12161C">
-<script src="shim.js?v=10"></script>
+<script src="shim.js?v=11"></script>
 </head>
 <body>
 <style>
@@ -1688,7 +1688,7 @@ async function act(a, id, el) {
       const why = e => fail(e && e.status === 409 ? 'Ce pseudo est déjà pris : choisis-en un autre.' : e && e.status === 400 ? 'Pseudo refusé : 3 à 20 lettres ou chiffres.' : e && e.status ? 'Enregistrement refusé.' : 'Serveur injoignable : réessaie dans un moment.');
       if (window.departCommu && !departCommu.registered() && departCommu.cleOk() && !view.useWords) {  // inscription avec une clé d'accès
         try { await departCommu.registerKey(ps, doc); view.pf = null; hist = []; toast(`Bienvenue ${ps} !`); go({ name: 'user', id: me }, false); }
-        catch (e) { e.name === 'NotAllowedError' || e.name === 'AbortError' ? fail('Clé d\'accès annulée. Réessaie, ou choisis « Utiliser 6 mots à noter ».') : e.name && !e.status && e.name !== 'TypeError' ? fail('Clé d\'accès impossible sur cet appareil : choisis « Utiliser 6 mots à noter ».') : why(e); } break; }
+        catch (e) { e.name === 'NotAllowedError' || e.name === 'AbortError' ? fail('Clé d\'accès annulée. Réessaie, ou choisis « Utiliser 6 mots à noter ».') : e.name && !e.status && e.name !== 'TypeError' ? fail(`Clé d'accès impossible sur cet appareil (${e.name} : ${String(e.message || '').slice(0, 160)}). Choisis « Utiliser 6 mots à noter ».`) : why(e); } break; }
       if (window.departCommu && !departCommu.registered()) {  // inscription : le serveur crée le pseudo, le téléphone garde les 6 mots
         try { const words = await departCommu.register(ps, doc); const i = Math.floor(Math.random() * 6); view.words = words; view.wordsCheck = [i, (i + 1 + Math.floor(Math.random() * 5)) % 6].sort((a, b) => a - b); view.pf = null; view.redraw = true; render(); window.scrollTo(0, 0); }
         catch (e) { why(e); } break; }
@@ -1710,7 +1710,7 @@ async function act(a, id, el) {
       catch (e) { toast('Serveur injoignable : réessaie dans un moment.'); } break;
     case 'useWords': keepPf(); view.useWords = !view.useWords; view.redraw = true; render(); break;
     case 'keyLogin': try { await departCommu.loginKey(); }
-      catch (e) { toast(e.status === 403 ? 'Clé d\'accès inconnue : pseudo supprimé, ou clé créée ailleurs.' : e.status === 429 ? 'Trop d\'essais : réessaie dans une heure.' : e.status || e.name === 'TypeError' ? 'Serveur injoignable : réessaie dans un moment.' : 'Clé d\'accès annulée ou indisponible.'); } break;
+      catch (e) { toast(e.status === 403 ? 'Clé d\'accès inconnue : pseudo supprimé, ou clé créée ailleurs.' : e.status === 429 ? 'Trop d\'essais : réessaie dans une heure.' : e.status || e.name === 'TypeError' ? 'Serveur injoignable : réessaie dans un moment.' : e.name === 'NotAllowedError' ? 'Clé d\'accès annulée.' : `Clé d'accès indisponible (${e.name} : ${String(e.message || '').slice(0, 120)})`); } break;
     case 'recoverCancel': view.recover = false; view.redraw = true; render(); break;
     case 'recoverGo': { const err = $('#formErr');
       try { await departCommu.recover($('#rcP').value, $('#rcW').value); }
