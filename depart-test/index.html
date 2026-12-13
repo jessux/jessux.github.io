@@ -1354,7 +1354,7 @@ function spxUpd(x) { const b = x.nextElementSibling; if (!b) return; b.hidden = 
 app.addEventListener('scroll', e => { if (e.target.classList && e.target.classList.contains('spx')) spxUpd(e.target); }, true);
 addEventListener('resize', () => app.querySelectorAll('.spx').forEach(spxUpd));
 function activitySearchCard() {
-  const tiles = [...SPORTS.map(x => [x[0], x[0] === 'orientation' ? 'Orientation' : x[1]]), ['', 'Toutes']].map(([k, l]) => `<button data-act="homeSport" data-id="${k}" aria-pressed="${k ? lf.sports.length === 1 && lf.sports[0] === k : !lf.sports.length}">${PIC[k] ? `<img src="pic/${PIC[k]}.webp" alt="" width="56" height="56">` : ico(k || 'all', 28)}<span>${esc(l)}</span></button>`).join('');
+  const tiles = [['', 'Toutes'], ...SPORTS.map(x => [x[0], x[0] === 'orientation' ? 'Orientation' : x[1]])].map(([k, l]) => `<button data-act="homeSport" data-id="${k}" aria-pressed="${k ? lf.sports.length === 1 && lf.sports[0] === k : !lf.sports.length}">${PIC[k] ? `<img src="pic/${PIC[k]}.webp" alt="" width="56" height="56">` : ico(k || 'all', 28)}<span>${esc(l)}</span></button>`).join('');
   return `<div class="card hcard"><div class="spw"><div class="spx" role="group" aria-label="Activités">${tiles}</div><button class="spn" data-act="spxNext" aria-label="Voir les autres activités">${ico('chev', 18)}</button></div>
     <div class="hbtns"><button class="btn p" data-act="goNear">${ico('pin', 20)}Près de moi</button><button class="btn" data-act="goOut">${ico('search', 24).replace('<svg ', '<svg class="lg" ')}Une ville</button></div></div>`;
 }
@@ -1735,6 +1735,7 @@ function render() {
   else { app.innerHTML = view.name === 'community' ? communityView() : view.name === 'lib' ? libView() : view.name === 'stats' ? statsView() : view.name === 'share' ? shareView() : view.name === 'live' ? liveView() : listView(); if (view.name === 'lib' && exTab === 'map') bindMap(); }
   app.dataset.v = vk; render.vk = vk;
   if (sx) app.querySelectorAll('.spx,.rowscroll').forEach((e, i) => { if (sx[i]) e.scrollLeft = sx[i]; });
+  if (!sx) app.querySelectorAll('.spx [aria-pressed=true]').forEach(b => { b.parentNode.scrollLeft = b.offsetLeft; });  // activité retenue visible à l'arrivée
   app.querySelectorAll('.spx').forEach(spxUpd);
   if (view.name === 'rv') drawMap();
   if (view.name === 'live' && live && !live.done) liveMap();
