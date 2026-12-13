@@ -1247,6 +1247,47 @@ function storyDraw(x, s, lt, im, still, prog) {
   if (s.fx === 'confetti' && !still) for (let i = 0; i < 44; i++) { x.fillStyle = ['#FF783D', '#FFD27A', '#F5F5EF', '#5FB58A'][i % 4]; x.save(); x.translate((i * 137 + Math.sin(lt * 2 + i) * 30) % W, -30 + (lt * 260 + i * 89) % 1340); x.rotate(lt * 3 + i); x.fillRect(-7, -4, 14, 8); x.restore(); }
   x.globalAlpha = 1;
 }
+// Chrome (MediaRecorder) ne sait écrire que du MP4 fragmenté (moof/mdat) : WhatsApp et la galerie Android n'en lisent que le 1er fragment (≈ 3 s).
+// mp4Flat le réécrit en MP4 classique (moov complet + un seul mdat), sans réencoder. Une seule piste (la vidéo du canvas) ; sinon null = garder l'original.
+function mp4Flat(ab) {
+  const d = new Uint8Array(ab), v = new DataView(ab);
+  const kids = (s, e) => { const L = []; while (s + 8 <= e) { let n = v.getUint32(s), h = 8; if (n === 1) { n = Number(v.getBigUint64(s + 8)); h = 16; } else if (n === 0) n = e - s; if (n < h || s + n > e) break; L.push({ t: String.fromCharCode(d[s + 4], d[s + 5], d[s + 6], d[s + 7]), s, e: s + n, b: s + h }); s += n; } return L; };
+  const one = (L, t) => L.find(x => x.t === t), raw = x => d.subarray(x.s, x.e);
+  const top = kids(0, d.length), ftyp = one(top, 'ftyp'), moov = one(top, 'moov');
+  if (!ftyp || !moov || !one(top, 'moof')) return null;
+  const mk = kids(moov.b, moov.e), traks = mk.filter(x => x.t === 'trak'); if (traks.length !== 1) return null;
+  const tk = kids(traks[0].b, traks[0].e), mdia = one(tk, 'mdia'), ma = kids(mdia.b, mdia.e), minf = one(ma, 'minf'), mi = kids(minf.b, minf.e), stbl = one(mi, 'stbl'), stsd = one(kids(stbl.b, stbl.e), 'stsd');
+  const mvex = one(mk, 'mvex'), trex = mvex && one(kids(mvex.b, mvex.e), 'trex'), T = trex ? [v.getUint32(trex.b + 12), v.getUint32(trex.b + 16), v.getUint32(trex.b + 20)] : [0, 0, 0];
+  const S = [];  // échantillons : position, taille, durée, image clé, décalage de composition
+  for (const m of top.filter(x => x.t === 'moof')) for (const tf of kids(m.b, m.e).filter(x => x.t === 'traf')) {
+    const tl = kids(tf.b, tf.e), h = one(tl, 'tfhd'), fl = v.getUint32(h.b) & 0xffffff; let p = h.b + 8, base = m.s, [dDu, dSz, dFl] = T;
+    if (fl & 1) { base = Number(v.getBigUint64(p)); p += 8; } if (fl & 2) p += 4; if (fl & 8) { dDu = v.getUint32(p); p += 4; } if (fl & 16) { dSz = v.getUint32(p); p += 4; } if (fl & 32) dFl = v.getUint32(p);
+    let o = base;
+    for (const r of tl.filter(x => x.t === 'trun')) {
+      const ver = d[r.b], f = v.getUint32(r.b) & 0xffffff, cnt = v.getUint32(r.b + 4); let q = r.b + 8, ff = null; const rd = () => (q += 4, v.getUint32(q - 4));
+      if (f & 1) o = base + v.getInt32((q += 4) - 4); if (f & 4) ff = rd();
+      for (let i = 0; i < cnt; i++) { const du = f & 0x100 ? rd() : dDu, n = f & 0x200 ? rd() : dSz, sf = f & 0x400 ? rd() : i === 0 && ff != null ? ff : dFl, ct = f & 0x800 ? (ver ? v.getInt32((q += 4) - 4) : rd()) : 0;
+        S.push({ o, n, du, key: !(sf & 0x10000), ct }); o += n; }
+    }
+  }
+  if (!S.length) return null;
+  const box = (t, ...P) => { const n = 8 + P.reduce((a, x) => a + x.length, 0), o = new Uint8Array(n); new DataView(o.buffer).setUint32(0, n); for (let i = 0; i < 4; i++) o[4 + i] = t.charCodeAt(i); let k = 8; for (const x of P) { o.set(x, k); k += x.length; } return o; };
+  const u32 = a => { const o = new Uint8Array(a.length * 4), w = new DataView(o.buffer); a.forEach((x, i) => w.setUint32(i * 4, x >>> 0)); return o; };
+  const runs = k => S.reduce((R, s) => { const l = R[R.length - 1]; l && l[1] === s[k] ? l[0]++ : R.push([1, s[k]]); return R; }, []);
+  const ts = x => v.getUint32(x.b + (d[x.b] ? 20 : 12)), mvhd = one(mk, 'mvhd'), mdhd = one(ma, 'mdhd'), tkhd = one(tk, 'tkhd');
+  const dur = S.reduce((a, s) => a + s.du, 0), vdur = Math.round(dur * ts(mvhd) / ts(mdhd));
+  const setDur = (x, at0, at1, val) => { const c = raw(x).slice(), w = new DataView(c.buffer), h = x.b - x.s; if (c[h]) w.setBigUint64(h + at1, BigInt(val)); else w.setUint32(h + at0, val); return c; };
+  const st = runs('du'), ct = S.some(s => s.ct) ? runs('ct') : null, keys = S.every(s => s.key) ? null : S.map((s, i) => s.key ? i + 1 : 0).filter(Boolean);
+  const build = off => box('moov', ...mk.filter(x => x.t !== 'mvex').map(x => x.t === 'mvhd' ? setDur(x, 16, 24, vdur) : x.t !== 'trak' ? raw(x) :
+    box('trak', ...tk.map(y => y.t === 'tkhd' ? setDur(y, 20, 28, vdur) : y.t !== 'mdia' ? raw(y) :
+      box('mdia', ...ma.map(z => z.t === 'mdhd' ? setDur(z, 16, 24, dur) : z.t !== 'minf' ? raw(z) :
+        box('minf', ...mi.map(w => w.t !== 'stbl' ? raw(w) : box('stbl', raw(stsd), box('stts', u32([0, st.length, ...st.flat()])),
+          ...(ct ? [box('ctts', u32([S.some(s => s.ct < 0) ? 0x01000000 : 0, ct.length, ...ct.flat()]))] : []),
+          ...(keys ? [box('stss', u32([0, keys.length, ...keys]))] : []),
+          box('stsc', u32([0, 1, 1, S.length, 1])), box('stsz', u32([0, 0, S.length, ...S.map(s => s.n)])), box('stco', u32([0, 1, off])))))))))));
+  const size = S.reduce((a, s) => a + s.n, 0), m0 = build(0), m1 = build(ftyp.e - ftyp.s + m0.length + 8);
+  return new Blob([raw(ftyp), m1, u32([size + 8]), new TextEncoder().encode('mdat'), ...S.map(s => d.subarray(s.o, s.o + s.n))], { type: 'video/mp4' });
+}
 async function storyOpen() {
   const P = periods(), plabel = (P.find(p => p[0] === stPeriod) || P[0])[1], S = computeStats(stPeriod);  // snapshot figé à l'ouverture
   if (!S.n) { toast('Aucune sortie sur cette période'); return; }
@@ -1274,7 +1315,7 @@ async function storyOpen() {
     if (type) { parts = []; rec = new MediaRecorder(c.captureStream(30), { mimeType: type, videoBitsPerSecond: 5e6 }); rec.ondataavailable = e => e.data.size && parts.push(e.data); rec.start(1000); msg('Enregistrement de la vidéo… laisse défiler jusqu\'au bout.'); }
     else msg('Ce navigateur ne sait pas créer de vidéo : partage l\'image.'); setPlay(true); };
   const seek = d => { if (rec) { recDrop(); msg('Vidéo interrompue : ↻ pour la recréer.'); } pos = starts[Math.max(0, Math.min(sc.length - 1, idx() + d))]; draw(); };
-  const end = () => { setPlay(false); pos = total; if (!rec) return; const r = rec; rec = null; r.onstop = () => { if (!box.isConnected) return; file = new File(parts, 'mon-aventure-depart.' + (type.includes('mp4') ? 'mp4' : 'webm'), { type }); $s('stVid').disabled = false; msg('Ta vidéo est prête !'); }; r.stop(); };
+  const end = () => { setPlay(false); pos = total; if (!rec) return; const r = rec; rec = null; r.onstop = async () => { if (!box.isConnected) return; let blob = new Blob(parts, { type }); if (type.includes('mp4')) try { blob = mp4Flat(await blob.arrayBuffer()) || blob; } catch (e) {} file = new File([blob], 'mon-aventure-depart.' + (type.includes('mp4') ? 'mp4' : 'webm'), { type: blob.type || type }); $s('stVid').disabled = false; msg('Ta vidéo est prête !'); }; r.stop(); };
   const frame = now => { if (!box.isConnected) return; if (playing) { if (last != null) pos += (now - last) / 1000; last = now; if (pos >= total) end(); } draw(); requestAnimationFrame(frame); };
   const vis = () => { if (document.hidden && playing) setPlay(false); };
   const close = () => { recDrop(); box.remove(); document.removeEventListener('visibilitychange', vis); };
@@ -1298,7 +1339,7 @@ async function defiOpen(key) {
   let rec, parts = []; if (type) { rec = new MediaRecorder(c.captureStream(30), { mimeType: type }); rec.ondataavailable = e => parts.push(e.data); rec.start(); }
   const t0 = performance.now();
   await new Promise(fin => { const f = now => { if (!box.isConnected) return fin(); const t = Math.max(0, (now - t0) / 1000); defiDraw(c, t, d); t < 5 ? requestAnimationFrame(f) : fin(); }; requestAnimationFrame(f); });
-  let file; if (rec) { await new Promise(r => { rec.onstop = r; rec.stop(); }); file = new File(parts, 'defi-depart.' + (type.includes('mp4') ? 'mp4' : 'webm'), { type }); }
+  let file; if (rec) { await new Promise(r => { rec.onstop = r; rec.stop(); }); let blob = new Blob(parts, { type }); if (type.includes('mp4')) try { blob = mp4Flat(await blob.arrayBuffer()) || blob; } catch (e) {} file = new File([blob], 'defi-depart.' + (type.includes('mp4') ? 'mp4' : 'webm'), { type: blob.type || type }); }
   else file = new File([await new Promise(r => c.toBlob(r))], 'defi-depart.png', { type: 'image/png' });
   if (!box.isConnected) return;
   box.querySelector('#defiMsg').textContent = 'Prêt ! Choisissez WhatsApp ou une autre appli.';
