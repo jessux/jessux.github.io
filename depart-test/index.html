@@ -6,14 +6,14 @@
 <title>Départ – parcours de la communauté</title>
 <meta name="claude:search" content="Application web communautaire de parcours sportifs (vélo de route, gravel, VTT, cyclo-cross, course à pied, trail, randonnée, marche). Chacun publie ses parcours (GPX ou villes étapes) sous un pseudo, sans e-mail, suit d'autres sportifs et partage son profil par lien ou QR code. Recherche près de soi, carte de France, parcours officiels de courses, notes de difficulté et de paysage, statistiques personnelles.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap">
 <style>
 /* VOICE: un outil de club, direct et sportif, lisible en plein soleil au point de RDV
    IDEA: le carnet de route du capitaine de groupe — date, RDV, tracé, notes des participants
    PICTURE: le tracé du parcours dessiné en grand, avec son profil
    COLOUR and TYPE: encre #12161C sur sable #F4F2EC, orange signal #E8501A ; Space Grotesk + Inter
    LAYOUT: une colonne mobile de 560px max, barre d'action en bas, cartes de sorties */
-:root{color-scheme:light dark;--bg:light-dark(#F4F2EC,#101317);--card:light-dark(#FFFFFF,#191E24);--ink:light-dark(#12161C,#ECEAE4);--mute:light-dark(#555B63,#A7ADB5);--line:light-dark(#E3DFD6,#2A3038);--soft:light-dark(#EDE9E0,#222830);--acc:#E8501A;--acc-ink:light-dark(#B83C0E,#FF8A5B);--acc-soft:light-dark(#FBE6DB,#3A2318);--ok:light-dark(#1E6B34,#7FD49A);--ok-soft:light-dark(#E3F1E6,#1C3324);--blue:light-dark(#1F5FA8,#8DB8EC);--blue-soft:light-dark(#E3EDF8,#1B2A3D);--dark:light-dark(#12161C,#0A0C0F);--map:light-dark(#E4EBDF,#1A231C)}
+:root{color-scheme:light dark;--bg:light-dark(#F5F5EF,#101317);--card:light-dark(#FFFFFF,#191E24);--ink:light-dark(#171B20,#ECEAE4);--mute:light-dark(#667078,#A7ADB5);--line:light-dark(#E3E5E2,#2A3038);--soft:light-dark(#EDECE5,#222830);--acc:#F04D18;--acc-btn:#C83B10;--forest:#172820;--acc-ink:light-dark(#B83C0E,#FF8A5B);--acc-soft:light-dark(#FDE8D8,#3A2318);--ok:light-dark(#1E6B34,#7FD49A);--ok-soft:light-dark(#E3F1E6,#1C3324);--blue:light-dark(#1F5FA8,#8DB8EC);--blue-soft:light-dark(#E3EDF8,#1B2A3D);--dark:light-dark(#12161C,#0A0C0F);--map:light-dark(#E4EBDF,#1A231C)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;overflow-wrap:anywhere}
@@ -37,7 +37,7 @@ button{cursor:pointer}
 .brand{font:700 24px 'Space Grotesk',sans-serif;letter-spacing:-.5px}.brand i{color:var(--acc);font-style:normal}
 .club{font-size:14px;color:var(--mute)}
 .btn{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;color:var(--ink)}
-.btn.p{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.p{background:var(--acc-btn);border-color:var(--acc-btn);color:#fff}
 .btn.d{background:var(--dark);border-color:var(--dark);color:#fff}
 .btn.ok{background:var(--ok-soft);border-color:transparent;color:var(--ok)}
 .btn.sm{min-height:36px;font-size:13px;padding:0 12px;border-radius:10px}
@@ -66,7 +66,7 @@ button{cursor:pointer}
 /* Téléphone : navigation en barre fixe en bas, toujours les 4 mêmes onglets */
 @media (max-width:720px){
   .nav{position:fixed;left:0;right:0;bottom:0;z-index:7;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px!important;background:var(--card);border-top:1px solid var(--line);padding:4px 8px calc(4px + env(safe-area-inset-bottom))}
-  .nav .btn{display:flex!important;flex-direction:column;gap:2px;min-height:56px;padding:4px;border:0;border-radius:12px;background:none;color:var(--mute);font-size:12px}
+  .nav .btn{display:flex!important;flex-direction:column;gap:2px;min-height:60px;padding:4px;border:0;border-radius:12px;background:none;color:var(--ink);font-size:12px;font-weight:600;transition:background .2s}
   .nav .btn span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .nav .btn[aria-current=page]{color:var(--acc-ink);background:var(--acc-soft)}
   .nav .ni{display:block}
@@ -76,6 +76,41 @@ button{cursor:pointer}
   #toast{bottom:calc(150px + env(safe-area-inset-bottom))!important}
   .bipin{bottom:calc(65px + env(safe-area-inset-bottom))!important}
 }
+/* ---------- accueil ---------- */
+.home .top .brand{display:none}
+@media (max-width:720px){.home .top{padding:0}}
+.hhero{position:relative;overflow:hidden;margin:0 -16px;min-height:250px;padding:16px 16px 40px;color:#fff;background:var(--forest)}
+.hhero>svg{position:absolute;inset:0;width:100%;height:100%}
+.hhero::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,18,14,.6),rgba(10,18,14,.2) 55%,transparent 80%)}
+.hhero>div{position:relative;z-index:1}
+.hhero .brand{font-size:30px;color:#fff}
+.hhero h1{font:800 30px/1.12 Inter,system-ui,sans-serif;margin:2px 0 0;max-width:15ch;text-wrap:balance}
+.hhero .swoosh{display:block;margin-top:6px}
+.hhero .hi{font:600 19px/1.3 Inter,system-ui,sans-serif;margin:20px 0 0}
+.lvbadge{flex:none;display:inline-flex;gap:6px;align-items:center;min-height:36px;padding:4px 12px;border-radius:999px;border:1.5px solid rgba(255,255,255,.75);background:rgba(0,0,0,.25);font:600 13px Inter,sans-serif;color:#fff;cursor:pointer;white-space:nowrap}
+@media (min-width:593px){.hhero{margin:0;border-radius:20px}}
+.hcard{position:relative;z-index:2;margin:-20px 0 20px;padding:16px;border-radius:20px;border-color:transparent;box-shadow:0 8px 28px rgba(15,25,20,.12)}
+.home .card{box-shadow:0 2px 12px rgba(15,25,20,.05)}
+.spx{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 14px;padding:2px 16px;scroll-padding-inline:16px;scroll-snap-type:x proximity}.spx::-webkit-scrollbar{display:none}
+.spx button{flex:0 0 84px;min-height:84px;scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:8px 4px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 12px/1.2 Inter,sans-serif;text-align:center;transition:background .2s,border-color .2s}
+.spx button svg{color:var(--ink)}
+.spx button[aria-pressed=true]{background:var(--acc-soft);border:2px solid var(--acc);color:var(--acc-ink)}.spx button[aria-pressed=true] svg{color:var(--acc)}
+.spx button{box-shadow:0 1px 4px rgba(15,25,20,.05)}
+.hbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px}.hbtns .btn{min-height:50px;font-size:16px;font-weight:700;border-radius:12px}
+.bipcard.h{position:relative;overflow:hidden;min-height:96px;margin:0 0 20px;padding:16px;background:linear-gradient(100deg,#172820 40%,#21392C);box-shadow:0 8px 24px rgba(23,40,32,.25)}.bipcard.h>*{position:relative}.bipcard.h>.deco{position:absolute;right:0;bottom:0;height:100%;width:70%}.bipcard.h .ic{width:52px;height:52px;font-size:32px}
+.hsec h2 svg{color:var(--acc);vertical-align:-3px;margin-right:6px}
+.hsec{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 12px}.hsec h2{font:700 20px/1.2 Inter,sans-serif}
+.hsec button{flex:none;white-space:nowrap;border:0;background:none;color:var(--acc-ink);font:600 14px Inter,sans-serif;min-height:44px;padding:0 4px}
+.hsect{margin-bottom:20px}
+.rc{box-shadow:0 2px 12px rgba(15,25,20,.06);flex:0 0 236px;scroll-snap-align:start;display:flex;flex-direction:column;padding:0;overflow:hidden;text-align:left;cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:14px;color:inherit}
+.rc .v{position:relative;aspect-ratio:16/9;background:var(--map)}.rc .v .tmap,.rc .v>svg{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto}
+.rc .sp{position:absolute;left:8px;top:8px;width:32px;height:32px;border-radius:16px;background:var(--acc);color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.rc .b{padding:10px 12px 12px;display:flex;flex-direction:column;gap:4px}
+.rc b{font:700 17px/1.25 Inter,sans-serif;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.rc .m{font:500 12px/1.4 Inter,sans-serif;color:var(--mute)}
+.rc.sk{cursor:default}.rc.sk .v,.rc.sk i{background:var(--soft)}.rc.sk i{display:block;height:12px;border-radius:6px;margin:4px 0}
+.cr{display:flex;gap:14px;align-items:center;padding:16px;margin-bottom:20px}.cr>svg{flex:none;border-radius:14px}
+.cr h2{font:700 17px/1.25 Inter,sans-serif}.cr p{margin:4px 0 12px;font-size:14px;color:var(--mute)}
 .note{font-size:13px;color:var(--mute);background:var(--soft);border-radius:12px;padding:10px 12px;margin:12px 0}
 </style>
 <div class="wrap">
@@ -168,7 +203,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
 .bipfab{position:fixed;right:max(14px,calc(50% - 266px));bottom:18px;z-index:5;min-height:68px;padding:8px 22px 8px 14px;border-radius:34px;border:3px solid #fff;background:var(--acc);color:#fff;display:flex;align-items:center;gap:10px;text-align:left;box-shadow:0 10px 30px rgba(232,80,26,.45);animation:bipin .5s ease-out}
 .bipfab .ic{font-size:34px;line-height:1}.bipfab b{display:block;font:700 20px/1.1 'Space Grotesk',Inter,sans-serif}.bipfab small{display:block;font-size:12px;opacity:.9;font-weight:600}
 @keyframes bipin{from{transform:translateY(20px);opacity:0}}
-.bipcard{display:flex;gap:14px;align-items:center;width:100%;background:var(--dark);color:#fff;border:0;border-radius:20px;padding:18px;margin:0 0 12px;text-align:left;cursor:pointer}
+.bipcard{display:flex;gap:14px;align-items:center;width:100%;background:var(--forest);color:#fff;border:0;border-radius:20px;padding:18px;margin:0 0 12px;text-align:left;cursor:pointer}
 .bipcard .ic{font-size:44px;line-height:1;flex:none;width:64px;height:64px;border-radius:32px;background:var(--acc);display:flex;align-items:center;justify-content:center}
 .wrap{padding-bottom:130px}
 [hidden]{display:none!important}
@@ -212,7 +247,6 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
 .vitrine{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:6px 0}.vitrine span{font-size:13px;font-weight:700;padding:4px 10px;border-radius:12px;background:var(--acc-soft);color:var(--acc-ink)}
 #confetti{position:fixed;inset:0;pointer-events:none;z-index:20;overflow:hidden}#confetti i{position:absolute;top:-12px;width:9px;height:14px;border-radius:2px;animation:fall 1.6s ease-in forwards}
 @keyframes fall{to{transform:translateY(105vh) rotate(540deg)}}
-.lvbadge{flex:none;display:inline-flex;gap:4px;align-items:center;margin-top:8px;padding:4px 10px;border-radius:999px;border:2px solid var(--lc);background:color-mix(in srgb,var(--lc) 15%,var(--card));font:600 13px Inter,sans-serif;color:inherit;cursor:pointer;white-space:nowrap}
 .rate5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:8px}
 .rate5 button{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:70px;padding:8px 2px;border:1px solid var(--line);border-radius:12px;background:var(--card);transition:transform .12s}
 .rate5 .e{font-size:28px;line-height:1;filter:grayscale(.35);opacity:.8}
@@ -1259,37 +1293,82 @@ function communityView() {
 }
 
 /* ---------- accueil ---------- */
-function listView() {
-  let h = me && loaded.profiles && !hasProfile() ? `<div class="card row" style="border-color:var(--acc);padding:10px 12px"><span class="small"><b>Bienvenue !</b> Choisis un pseudo pour publier et suivre des sportifs, sans e-mail.</span><button class="btn p sm" data-act="profile" style="flex:none">C'est parti</button></div>` : '';
-  const nR = routes.filter(sportOk).length;
+// pictogrammes vectoriels (trait 2, 24×24, couleur du texte) : remplacent les emojis fonctionnels de l'accueil
+const BIKE = '<circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15" cy="5" r="1"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/>';
+const ICO = { course: '<circle cx="15" cy="4" r="2"/><path d="M7 10l4-3 3 2 2 3h3"/><path d="M11 7l-2 6 4 3-1 6"/><path d="M9 13l-2 4H3"/>',
+  rando: '<circle cx="11" cy="4" r="2"/><path d="M11 7l-2 7 3 3v5"/><path d="M9 14l-2 8"/><path d="M11 8l4 3"/><path d="M16 9v13"/>',
+  marche: '<circle cx="12" cy="4" r="2"/><path d="M12 7v7l-3 8"/><path d="M12 14l3 8"/><path d="M8 11l4-4 4 4"/>',
+  trail: '<path d="m8 3 4 8 5-5 5 15H2L8 3z"/>', route: BIKE, gravel: BIKE, vtt: BIKE, cx: BIKE,
+  all: '<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
+  pin: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>', search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>', chev: '<path d="m9 6 6 6-6 6"/>', mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/>', mappin: '<path d="M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/>', people: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>', heart: '<path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z"/>' };
+const ico = (k, z = 24) => `<svg width="${z}" height="${z}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k] || ICO.all}</svg>`;
+// illustration vectorielle du bandeau (fond de secours, libre de droits) ; ponytail: pas encore de photo, en ajouter une = un <img> en tête de .hero
+const HERO_SVG = `<svg viewBox="0 0 400 250" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs>
+<linearGradient id="hsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16262C"/><stop offset=".35" stop-color="#5A3B3A"/><stop offset=".62" stop-color="#E37A3E"/><stop offset=".8" stop-color="#FFC27A"/></linearGradient>
+<radialGradient id="hsun" cx="300" cy="150" r="120" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFF1C9"/><stop offset=".12" stop-color="#FFD58C" stop-opacity=".95"/><stop offset=".45" stop-color="#FF9E55" stop-opacity=".35"/><stop offset="1" stop-color="#FF9E55" stop-opacity="0"/></radialGradient>
+<linearGradient id="hm1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#B9684A"/><stop offset="1" stop-color="#C98A63"/></linearGradient>
+<linearGradient id="hm2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6E4238"/><stop offset="1" stop-color="#8C5A45"/></linearGradient>
+<linearGradient id="hm3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3A2F2E"/><stop offset="1" stop-color="#2A2A26"/></linearGradient>
+<linearGradient id="hm4" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#23382B"/><stop offset="1" stop-color="#101A14"/></linearGradient>
+<linearGradient id="htr" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#E9B07A"/><stop offset="1" stop-color="#F7D3A0" stop-opacity=".5"/></linearGradient></defs>
+<rect width="400" height="250" fill="url(#hsky)"/><rect width="400" height="250" fill="url(#hsun)"/><circle cx="300" cy="150" r="17" fill="#FFF3D6"/>
+<path d="M0 150 40 132l35 10 45-30 40 22 35-14 40 18 50-34 45 26 40-14 30 12V250H0z" fill="url(#hm1)" opacity=".75"/>
+<path d="M0 172 50 146l40 14 60-40 45 30 30-12 55 26 40-20 45 22 35-8V250H0z" fill="url(#hm2)"/>
+<rect y="168" width="400" height="22" fill="#F4B27A" opacity=".18"/>
+<path d="M0 196 60 170l45 14 55-30 50 28 40-16 60 22 50-18 40 14V250H0z" fill="url(#hm3)"/>
+<path d="M0 222Q90 196 190 208T400 200V250H0z" fill="url(#hm4)"/>
+<path d="M232 250C246 238 252 226 266 216S292 202 300 194" fill="none" stroke="url(#htr)" stroke-width="7" stroke-linecap="round"/>
+<path d="M60 250l6-22 6 22zM78 250l5-17 5 17zM352 250l7-26 7 26zM370 250l5-18 5 18z" fill="#0C140F"/></svg>`;
+// création de parcours : petit tracé sur fond de carte, en vecteur
+const MAP_SVG = `<svg width="96" height="96" viewBox="0 0 84 84" aria-hidden="true"><rect width="84" height="84" fill="var(--map)"/><path d="M0 58 84 30M30 0l20 84" stroke="#fff" stroke-width="5" opacity=".7"/><path d="M16 66c10-2 8-18 20-20s10 10 22 4 4-22 12-28" fill="none" stroke="var(--acc)" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="1 7"/><circle cx="16" cy="66" r="5" fill="var(--forest)" stroke="#fff" stroke-width="2"/><path d="M70 10a7 7 0 0 1 7 7c0 5-7 12-7 12s-7-7-7-12a7 7 0 0 1 7-7z" fill="var(--acc)"/><circle cx="70" cy="17" r="2.5" fill="#fff"/></svg>`;
+
+function heroHeader() {
   const lv = hasProfile() && levelOf(me);
-  h += `<div style="display:flex;gap:8px;align-items:flex-start"><h1 style="flex:1;font-size:26px;margin:6px 0 12px;line-height:1.15">${lv ? 'Salut ' + esc(nm(me)) + ' 👋<br>' : ''}Tu veux faire quoi et où ?</h1>${lv ? `<button class="lvbadge" data-act="openUser" data-id="${esc(me)}" style="--lc:${lv.c}" aria-label="Statut ${esc(lv.n)} : voir mon profil">${lv.e} ${esc(lv.n)}</button>` : ''}</div>
-  <div class="card" style="padding:14px">
-    <div class="chips cz" style="margin:0 0 12px" role="group" aria-label="Activités">${sportChips()}</div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <button class="btn p sm" data-act="goNear" style="flex:1"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Près de moi</button>
-      <button class="btn sm" data-act="goOut" style="flex:1"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/></svg>Une ville</button>
-    </div>
-  </div>
-  <button class="bipcard" data-act="bip"><span class="ic" aria-hidden="true">💨</span><span style="flex:1"><b style="display:block;font:700 22px/1.15 'Space Grotesk',Inter,sans-serif">Bip Bip</b><span style="display:block;color:#D3D7DC;margin-top:2px;font-size:14px">L'IA pour t'aider${dict ? ' · 🎤' : ''}</span></span><span aria-hidden="true" style="font-size:26px">→</span></button>`;
-  h += `<div class="card" style="margin-top:0"><div class="row" style="flex-wrap:wrap"><div style="flex:1 1 220px"><h2 style="font-size:18px">Partagez vos parcours</h2><div class="small mute">Importez un fichier GPX ou tracez-le par villes étapes : il est publié tout de suite, sous votre pseudo.</div></div><button class="btn p" data-act="newRoute">+ Créer un parcours</button></div></div>`;
-  const R = routes.filter(sportOk), fol = me ? following(me) : [];
+  return `<section class="hhero" aria-label="Bienvenue">${HERO_SVG}<div class="row"><div class="brand">Départ<i>.</i></div>${lv ? `<button class="lvbadge" data-act="openUser" data-id="${esc(me)}" aria-label="Statut ${esc(lv.n)} : voir mon profil"><span aria-hidden="true">${lv.e}</span>${esc(lv.n)}</button>` : ''}</div>
+    <div><p class="hi">${hasProfile() ? 'Salut ' + esc(nm(me)) + ' 👋' : 'Salut !'}</p><h1>On part où aujourd'hui ?</h1><svg class="swoosh" width="120" height="12" viewBox="0 0 120 12" aria-hidden="true"><path d="M3 9C35 3 75 2 117 5" fill="none" stroke="var(--acc)" stroke-width="4" stroke-linecap="round"/></svg></div></section>`;
+}
+function activitySearchCard() {
+  const tiles = [...SPORTS.map(x => [x[0], x[1]]), ['', 'Toutes']].map(([k, l]) => `<button data-act="exSport" data-id="${k}" aria-pressed="${k ? lf.sports.includes(k) : !lf.sports.length}">${ico(k || 'all', 28)}<span>${esc(l)}</span></button>`).join('');
+  return `<div class="card hcard"><div class="spx" role="group" aria-label="Activités">${tiles}</div>
+    <div class="hbtns"><button class="btn p" data-act="goNear">${ico('pin', 20)}Près de moi</button><button class="btn" data-act="goOut">${ico('search', 20)}Une ville</button></div></div>`;
+}
+const bipAssistantCard = () => `<button class="bipcard h" data-act="bip"><span class="ic" aria-hidden="true">💨</span><span style="flex:1"><b style="display:block;font:700 20px/1.15 Inter,sans-serif">Bip Bip</b><span style="display:flex;align-items:center;gap:6px;color:#D3DDD6;margin-top:2px;font-size:14px">Ton assistant sportif IA${dict ? ico('mic', 16) : ''}</span></span>${ico('chev', 26)}<svg class="deco" viewBox="0 0 240 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="bw" x1="0" x2="1"><stop offset="0" stop-color="#F04D18" stop-opacity="0"/><stop offset=".6" stop-color="#F04D18" stop-opacity=".55"/><stop offset="1" stop-color="#FF8A3D" stop-opacity=".9"/></linearGradient></defs><path d="M0 100C60 92 110 60 170 64S230 40 240 30V100z" fill="url(#bw)" opacity=".55"/><path d="M40 100C100 90 140 74 190 76S232 60 240 52" fill="none" stroke="#FF8A3D" stroke-width="2.5" opacity=".9"/><path d="M150 30l3 8 8 3-8 3-3 8-3-8-8-3 8-3zM176 18l2 4 4 2-4 2-2 4-2-4-4-2 4-2z" fill="#FFC857"/></svg></button>`;
+function homeRouteCard(r) {
+  const s = sportsOf(r)[0], e = elevOf(r), d = distTo(r), lk = likesOf(r.id).length;
+  return `<button class="rc" data-act="openRoute" data-id="${esc(r.id)}"><div class="v">${thumb(r, 4)}<span class="sp" title="${esc(sportLabel(s))}">${ico(s, 18)}</span></div>
+    <div class="b"><b>${esc(r.name)}</b><span class="m">${esc(sportLabel(s))}${d != null ? ' · ' + kmAway(d) : ''}</span>
+    <span class="m" style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--ink)">${r.estimated ? '≈ ' : ''}${km(r.distance)}${e ? ' · ' + nf(e) + ' m D+' : ''}${lk ? `<span style="margin-left:auto;display:inline-flex;align-items:center;gap:3px;color:var(--mute)" aria-label="${lk} J'aime">${ico('heart', 14)}${lk}</span>` : ''}</span></div></button>`;
+}
+function popularRoutesSection(R) {
+  const title = !here ? 'À découvrir près de toi' : here.label === 'votre position' ? 'À découvrir près de toi' : `À découvrir autour ${/^[aeiouyàâéèêîôûh]/i.test(here.label) ? 'd\'' : 'de '}${esc(here.label)}`;
+  const head = `<div class="hsec"><h2>${ico('mappin', 22)}${title}</h2>${here ? '<button data-act="seeAll">Tout voir →</button>' : ''}</div>`;
+  if (!loaded.routes) return `<section class="hsect" aria-busy="true">${head}<div class="rowscroll">${'<div class="rc sk"><div class="v"></div><div class="b"><i style="width:80%"></i><i style="width:50%"></i></div></div>'.repeat(2)}</div></section>`;
+  if (!here) return `<section class="hsect">${head}<div class="card" style="margin:0"><p class="small mute" style="margin:0">Touche « Près de moi » ou choisis une ville : les parcours les plus appréciés autour s'afficheront ici.</p></div></section>`;
+  // ponytail: rayon fixe de 30 km autour du lieu choisi, classement existant (score)
+  const pop = R.filter(r => (distTo(r) ?? 1e9) < 30).sort((a, b) => score(b) - score(a)).slice(0, 10);
+  return `<section class="hsect">${head}${pop.length ? `<div class="rowscroll">${pop.map(homeRouteCard).join('')}</div>` : `<div class="card" style="margin:0"><p class="small mute" style="margin:0">Pas encore de parcours ${lf.sports.length ? 'pour ces activités ' : ''}à moins de 30 km. Crée le premier !</p></div>`}</section>`;
+}
+const createRouteCard = () => `<div class="card cr">${MAP_SVG}<div style="flex:1"><h2>Partage tes parcours</h2><p>Importe un GPX ou trace ton itinéraire par villes étapes.</p><button class="btn p" data-act="newRoute" style="min-height:48px;font-weight:700">${ico('plus', 20)}Créer un parcours</button></div></div>`;
+function communitySection(R) {
+  const fol = me ? following(me) : [];
   const feed = R.filter(r => fol.includes(authorOf(r))).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 10);
-  h += `<div class="sec">Sportifs suivis</div>`;
-  if (feed.length) h += tileRow(feed);
-  else h += `<div class="card"><p class="small mute" style="margin:0 0 10px">${fol.length ? 'Les personnes que vous suivez n\'ont pas encore publié de parcours' + (lf.sports.length ? ' pour ces activités' : '') + '.' : 'Suivez des sportifs : leurs nouveaux parcours apparaîtront ici.'}</p><button class="btn sm" data-act="exPeople">Découvrir des créateurs</button></div>`;
-  // ponytail: rayon fixe de 30 km autour du lieu choisi ; sans lieu, pas de « Populaires » (ça sortait des parcours à l'autre bout du pays)
-  const pop = here ? R.filter(r => (distTo(r) ?? 1e9) < 30).sort((a, b) => score(b) - score(a)).slice(0, 10) : [];
-  if (pop.length) h += `<div class="sec">Populaires autour ${/^[aeiouyàâéèêîôûh]/i.test(here.label) ? 'd\'' : 'de '}${esc(here.label)}</div>` + tileRow(pop);
+  return `<section class="hsect"><div class="hsec"><h2>${ico('people', 22)}Sportifs suivis</h2></div>${feed.length ? tileRow(feed) : `<div class="card" style="margin:0"><p class="small mute" style="margin:0 0 10px">${fol.length ? 'Tes sportifs suivis n\'ont pas encore publié de parcours' + (lf.sports.length ? ' pour ces activités' : '') + '.' : 'Suis des sportifs : leurs nouveaux parcours apparaîtront ici.'}</p><button class="btn sm" data-act="exPeople">Découvrir des sportifs ${ico('chev', 16)}</button></div>`}</section>`;
+}
+function listView() {
+  const R = routes.filter(sportOk);
+  let h = heroHeader() + activitySearchCard();
+  if (me && loaded.profiles && !hasProfile()) h += `<div class="card row" style="border-color:var(--acc);padding:10px 12px;margin-bottom:20px"><span class="small"><b>Bienvenue !</b> Choisis un pseudo pour publier et suivre des sportifs, sans e-mail.</span><button class="btn p sm" data-act="profile" style="flex:none">C'est parti</button></div>`;
+  h += bipAssistantCard() + popularRoutesSection(R) + createRouteCard() + communitySection(R);
   const fresh = R.filter(r => !imp(r.createdBy)).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 10);  // OSM : import sans date, pas une nouveauté
-  if (fresh.length) h += `<div class="sec">Nouveautés</div>` + tileRow(fresh);
-  const off = R.filter(offOf).sort((a, b) => (offOf(a).date || '9') .localeCompare(offOf(b).date || '9')).slice(0, 10);
-  if (off.length) h += `<div class="sec">Parcours officiels · reconnaître avant la course</div>` + tileRow(off);
-  const sugg = people().filter(u => u !== me && !fol.includes(u) && routesOf(u).length).sort((a, b) => followers(b).length - followers(a).length || routesOf(b).length - routesOf(a).length).slice(0, 4);
-  if (sugg.length) h += `<div class="sec">Créateurs à suivre</div>` + sugg.map(personCard).join('');
+  if (fresh.length) h += `<section class="hsect"><div class="hsec"><h2>Nouveautés</h2></div>${tileRow(fresh)}</section>`;
+  const off = R.filter(offOf).sort((a, b) => (offOf(a).date || '9').localeCompare(offOf(b).date || '9')).slice(0, 10);
+  if (off.length) h += `<section class="hsect"><div class="hsec"><h2>Parcours officiels</h2></div><p class="small mute" style="margin:-8px 0 10px">Pour reconnaître le tracé avant la course.</p>${tileRow(off)}</section>`;
+  const fol = me ? following(me) : [], sugg = people().filter(u => u !== me && !fol.includes(u) && routesOf(u).length).sort((a, b) => followers(b).length - followers(a).length || routesOf(b).length - routesOf(a).length).slice(0, 4);
+  if (sugg.length) h += `<section class="hsect"><div class="hsec"><h2>Créateurs à suivre</h2></div>${sugg.map(personCard).join('')}</section>`;
   h += `<button class="btn wide" data-act="community" style="margin-top:4px">📊 La communauté en chiffres</button>`;
   if (admin) h += modBlock();
-  if (canWrite === false) h += `<p class="note">Vous êtes en lecture seule : demandez un accès « Contributeur » pour publier, aimer ou suivre.</p>`;
+  if (canWrite === false) h += `<p class="note">Tu es en lecture seule : demande un accès « Contributeur » pour publier, aimer ou suivre.</p>`;
   // n° de l'APK : ajouté au user agent par la construction (appendUserAgent) ; date du site = mise en ligne (Last-Modified de GitHub Pages)
   const apk = (navigator.userAgent.match(/DepartApp\/(\d+)/) || [])[1], site = new Date(document.lastModified).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   return h + `<p class="small mute" style="text-align:center;margin:24px 0 8px">Départ · ${apk ? 'appli v' + apk + ' · ' : ''}site du ${site}</p>`;
@@ -1607,6 +1686,7 @@ function render() {
   $('#meBtn').hidden = !me;
   const cur = (id, on) => $(id).setAttribute('aria-current', on ? 'page' : 'false');
   cur('#homeBtn', view.name === 'list'); cur('#exBtn', view.name === 'lib'); cur('#newBtn', view.name === 'route' || view.name === 'build'); cur('#meBtn', view.name === 'profile' || (view.name === 'user' && view.id === me));
+  document.body.classList.toggle('home', view.name === 'list');
   const isForm = view.name === 'route';
   const keep = isForm || view.name === 'build' || view.name === 'profile' || view.name === 'lib';
   if (keep && app.dataset.v === view.name + (view.id || '') && document.activeElement && app.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
@@ -1807,6 +1887,7 @@ async function act(a, id, el) {
     case 'mapZoom': { const vb = mapVB || MAP_FULL; if (id === 'reset') { mapVB = null; mapSel = ''; } else { const w = Math.min(MAP_FULL.w * 1.2, Math.max(MAP_FULL.w / 60, vb.w * (id === 'in' ? 0.6 : 1.6))); zoomTo(vb.x + vb.w / 2, vb.y + vb.h / 2, w); } refreshLib(); break; }
     case 'mapList': lf.dept = mapSel; exTab = 'routes'; app.dataset.v = ''; render(); break;
     case 'goOut': exTab = 'routes'; go({ name: 'lib' }); loadTowns(); setTimeout(() => { const q = $('#placeQ'); if (q && !here) q.focus(); }, 50); break;
+    case 'seeAll': exTab = 'routes'; lf.sort = 'near'; go({ name: 'lib' }); break;
     case 'goNear': exTab = 'routes'; go({ name: 'lib' }); loadTowns(); act('nearMe'); break;
     case 'lib': exTab = 'routes'; go({ name: 'lib' }); loadTowns().then(() => { if (view.name === 'lib') refreshLib(); }); break;
     case 'offF': lf.off = !lf.off; app.dataset.v = ''; render(); break;
