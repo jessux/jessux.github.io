@@ -74,7 +74,7 @@ button{cursor:pointer}
   .wrap{padding-bottom:calc(150px + env(safe-area-inset-bottom))!important}
   .bipfab,.fab{bottom:calc(76px + env(safe-area-inset-bottom))!important}
   #toast{bottom:calc(150px + env(safe-area-inset-bottom))!important}
-  .bipin{bottom:calc(65px + env(safe-area-inset-bottom))!important}
+  .bipdock{bottom:calc(69px + env(safe-area-inset-bottom))!important;padding-bottom:8px!important}
 }
 /* ---------- accueil ---------- */
 .home .top .brand{display:none}
@@ -277,7 +277,8 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
 .bipcards{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:4px -16px 12px;padding:0 16px 4px;scrollbar-width:none}.bipcards::-webkit-scrollbar{display:none}
 [data-act=bipVoice]{font-size:18px;min-width:44px;padding:0 10px}[data-act=bipVoice][aria-pressed=true]{background:var(--acc-soft);border-color:var(--acc)}
 .bipcards>.card{flex:0 0 86%;max-width:420px;margin:0;scroll-snap-align:start}.bipcards>.card:only-child{flex-basis:100%}
-.bipin{position:sticky;bottom:0;background:var(--bg);padding:8px 0 10px;display:flex;gap:8px;align-items:flex-end;box-shadow:0 -10px 12px -4px var(--bg)}
+.bipdock{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(560px,100%);z-index:6;background:var(--bg);padding:8px 16px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -10px 12px -4px var(--bg)}
+.bipin{display:flex;gap:8px;align-items:flex-end}
 .bipin .btn{min-height:46px;width:46px;min-width:46px;padding:0;border-radius:23px;font-size:20px;flex:none;display:flex;align-items:center;justify-content:center}
 .mic{min-width:48px;padding:0 12px}.mic[aria-pressed=true]{background:#C0392B;border-color:#C0392B;color:#fff;animation:pulse 1.2s infinite}
 @keyframes pulse{50%{box-shadow:0 0 0 8px rgba(192,57,43,.18)}}
@@ -957,9 +958,10 @@ function bipView() {
   ${sample === null ? '<div class="card empty"><p class="mute">Koli n\'est pas disponible ici.</p></div>' : ''}
   <div id="bipLog">${msgs || `<div class="msg b">Salut, c'est Koli ! Dites-moi ce que vous voulez faire : activité, durée ou distance, et où. Par exemple :</div><div class="chips">${BIP_SUGG.map((t, i) => `<button class="chip" data-act="bipSugg" data-id="${i}" style="text-align:left;height:auto;padding:8px 14px">${esc(t)}</button>`).join('')}</div>`}
   ${bipBusy ? '<div class="msg b typing" id="bipLive" aria-label="Koli cherche…"><span></span><span></span><span></span></div>' : ''}</div>
-  ${listening ? '<p class="small" style="margin:6px 0 0;color:#C0392B;font-weight:600">● Je vous écoute… touchez à nouveau le micro quand vous avez fini.</p>' : ''}
+  <div class="bipdock">${bipMsgs.length || listening ? '' : `<p class="small mute" style="margin:0 0 4px">${window.BIP_URL ? 'Koli utilise une IA : ce que vous lui écrivez, les communes citées et votre tranche d\'âge si vous l\'avez indiquée lui sont envoyés pour répondre ; votre position GPS et votre âge exact restent dans le téléphone. N\'y mettez rien de personnel.' : 'Koli comprend des demandes simples, sans IA.'} Vérifiez le tracé, la météo et les conditions avant de partir. Durées estimées à partir d'allures types.</p>`}
+  ${listening ? '<p class="small" style="margin:0 0 4px;color:#C0392B;font-weight:600">● Je vous écoute… touchez à nouveau le micro quand vous avez fini.</p>' : ''}
   <div class="bipin">${dict ? `<button class="btn mic" data-act="bipMic" aria-pressed="${listening}" aria-label="${listening ? 'Arrêter et envoyer' : 'Parler à Koli'}" ${bipBusy || sample === null ? 'disabled' : ''}>🎤</button>` : ''}<textarea id="bipQ" rows="1" maxlength="600" placeholder="${dict ? 'Écrivez, ou touchez 🎤' : 'Votre demande…'}" ${bipBusy || sample === null ? 'disabled' : ''}>${esc(bipDraft)}</textarea><button class="btn p" data-act="bipSend" ${bipBusy || sample === null ? 'disabled' : ''} aria-label="Envoyer"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 20.5v-6.2L11 12 3 9.7V3.5L22 12z"/></svg></button></div>
-  <p class="small mute" style="margin:0">${window.BIP_URL ? 'Koli utilise une IA (via OpenRouter) : ce que vous lui écrivez, les communes citées et votre tranche d\'âge si vous l\'avez indiquée partent chez le fournisseur du modèle ; votre position GPS et votre âge exact restent dans le téléphone. N\'y mettez rien de personnel.' : 'Koli comprend des demandes simples, sans IA.'} Vérifiez le tracé, la météo et les conditions avant de partir. Durées estimées à partir d'allures types.</p>`;
+  </div>${bipMsgs.length ? '' : '<div style="height:90px" aria-hidden="true"></div>'}`;
 }
 function bipMic() {
   if (!dict || bipBusy) return;
