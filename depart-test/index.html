@@ -1321,7 +1321,7 @@ const ICO_ALIAS = { nordique: 'marche', raquettes: 'rando' };
 const PIC = { course: 'course', rando: 'rando', marche: 'marche', trail: 'trail', route: 'route', vtt: 'vtt', gravel: 'gravel', cx: 'cx', nordique: 'nordique', orientation: 'orientation', skifond: 'skifond', raquettes: 'raquettes' };
 const ico = (k, z = 24) => `<svg width="${z}" height="${z}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k] || ICO[ICO_ALIAS[k]] || ICO.all}</svg>`;
 // photos du bandeau par activité ; « Toutes » ou mélange = toutes les photos. Une autre à chaque retour sur l'accueil (heroN)
-const HERO_IMG = { course: ['hero.webp'], trail: ['hero-trail.webp'], rando: ['hero-rando.webp'], marche: ['hero-marche.webp'], route: ['hero-velo.webp'], gravel: ['hero-gravel.webp'], vtt: ['hero-vtt.webp'], cx: ['hero-cx.webp'], nordique: ['hero-nordique.webp'], orientation: ['hero-orientation.webp'], skifond: ['hero-ski.webp'], raquettes: ['hero-raquettes.webp'] };
+const HERO_IMG = { course: ['hero-trail.webp'], trail: ['hero.webp'], rando: ['hero-rando.webp'], marche: ['hero-marche.webp'], route: ['hero-velo.webp'], gravel: ['hero-gravel.webp'], vtt: ['hero-vtt.webp'], cx: ['hero-cx.webp'], nordique: ['hero-nordique.webp'], orientation: ['hero-orientation.webp'], skifond: ['hero-ski.webp'], raquettes: ['hero-raquettes.webp'] };
 const HERO_ALL = [...new Set(Object.values(HERO_IMG).flat())];
 let heroN = Math.floor(Math.random() * 60);
 const heroImg = () => { const L = lf.sports.length === 1 && HERO_IMG[lf.sports[0]] || HERO_ALL; return L[heroN % L.length]; };
