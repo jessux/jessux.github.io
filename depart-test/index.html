@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Départ – parcours de la communauté</title>
-<meta name="claude:search" content="Application web communautaire de parcours sportifs (vélo de route, gravel, VTT, cyclo-cross, course à pied, trail, randonnée, marche). Chacun publie ses parcours (GPX ou villes étapes) sous un pseudo, sans e-mail, suit d'autres sportifs et partage son profil par lien ou QR code. Recherche près de soi, carte de France, parcours officiels de courses, notes de difficulté et de paysage, statistiques personnelles.">
+<meta name="claude:search" content="Application web communautaire de parcours sportifs (vélo de route, gravel, VTT, cyclo-cross, course à pied, trail, randonnée, marche, marche nordique, course d'orientation, ski de fond, raquettes). Chacun publie ses parcours (GPX ou villes étapes) sous un pseudo, sans e-mail, suit d'autres sportifs et partage son profil par lien ou QR code. Recherche près de soi, carte de France, parcours officiels de courses, notes de difficulté et de paysage, statistiques personnelles.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap">
 <style>
@@ -338,7 +338,7 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.style.displa
 /* ---------- dates & format ---------- */
 function dateObj(r) { const [y, m, d] = (r.date || '2000-01-01').split('-').map(Number); const [h, mi] = (r.time || '00:00').split(':').map(Number); return new Date(y, m - 1, d, h || 0, mi || 0); }
 function whenLabel(r) { const d = dateObj(r); return d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'short' }) + ' · ' + (r.time || '').replace(':', ' h '); }
-const SPORTS = [['course', 'Course à pied', 'pied'], ['rando', 'Randonnée', 'pied'], ['marche', 'Marche', 'pied'], ['trail', 'Trail', 'pied'], ['route', 'Vélo de route', 'velo'], ['vtt', 'VTT', 'velo'], ['gravel', 'Gravel', 'velo'], ['cx', 'Cyclo-cross', 'velo']];
+const SPORTS = [['course', 'Course à pied', 'pied'], ['rando', 'Randonnée', 'pied'], ['marche', 'Marche', 'pied'], ['trail', 'Trail', 'pied'], ['route', 'Vélo de route', 'velo'], ['vtt', 'VTT', 'velo'], ['gravel', 'Gravel', 'velo'], ['cx', 'Cyclo-cross', 'velo'], ['nordique', 'Marche nordique', 'pied'], ['orientation', 'Course d\'orientation', 'pied'], ['skifond', 'Ski de fond', 'neige'], ['raquettes', 'Raquettes', 'neige']];
 const normSport = s => s === 'velo' ? 'route' : SPORTS.some(x => x[0] === s) ? s : 'route';
 const sportInfo = s => SPORTS.find(x => x[0] === normSport(s));
 const isBike = s => sportInfo(s)[2] === 'velo';
@@ -563,7 +563,7 @@ const reportedByMe = rid => !!myReports[rid];
 const openReports = () => reports.filter(x => x.at > ((modCfg.dismissed || {})[x.routeId] || 0));
 
 /* ---------- statistiques ---------- */
-const SPEED = { course: 10, trail: 8, rando: 4.5, marche: 5, route: 25, gravel: 20, vtt: 15, cx: 15 };
+const SPEED = { course: 10, trail: 8, rando: 4.5, marche: 5, route: 25, gravel: 20, vtt: 15, cx: 15, nordique: 6, orientation: 7, skifond: 10, raquettes: 3.5 };
 const TDF_STAGE = 180, EVEREST = 8849, EARTH = 40075, CO2_KM = 0.2;
 const nf = (v, d = 0) => Number(v || 0).toLocaleString('fr-FR', { maximumFractionDigits: d, minimumFractionDigits: 0 });
 const hm = h => { const t = Math.round(h * 60); return `${Math.floor(t / 60)} h ${pad(t % 60)}`; };
@@ -844,7 +844,7 @@ function libResults() {
   return `<p class="small mute" style="margin:0 0 10px">${L.length} parcours${here && lf.radius ? ' dans un rayon de ' + lf.radius + ' km' : ''}</p>` + L.slice(p * PER_PAGE, (p + 1) * PER_PAGE).map(({ r, l, d }) => routeCard(r, l, d)).join('') + nav;
 }
 const PER_PAGE = 10; let libPage = { k: '', n: 0 };
-const SP_E = { course: '🏃', trail: '⛰️', rando: '🥾', marche: '🚶', route: '🚴', gravel: '🪨', vtt: '🚵', cx: '🌲' };
+const SP_E = { course: '🏃', trail: '⛰️', rando: '🥾', marche: '🚶', route: '🚴', gravel: '🪨', vtt: '🚵', cx: '🌲', nordique: '🚶‍♀️', orientation: '🧭', skifond: '⛷️', raquettes: '❄️' };
 const sportChips = () => [...SPORTS.map(x => [x[0], SP_E[x[0]] + ' ' + x[1]]), ['', '✨ Toutes']].map(([k, l]) => `<button class="chip" data-act="exSport" data-id="${k}" aria-pressed="${k ? lf.sports.includes(k) : !lf.sports.length}">${l}</button>`).join('');
 function libView() {
   const tab = (k, l) => `<button type="button" data-act="exTab" data-id="${k}" aria-pressed="${exTab === k}">${l}</button>`;
@@ -917,14 +917,14 @@ const BIP_TOOLS = [
         if (!p) return { erreur: 'je n\'ai pas ta position. Dis-moi ta commune de départ.' }; here = p; let b = null, bd = 1e9; for (const t of towns) { const d = hav([p.la, p.lo], [t.la, t.lo]); if (d < bd) { bd = d; b = t; } } c = b; }
       else c = towns.find(t => norm(t.n) === norm(q.ville)) || searchTowns(q.ville || '')[0];
       if (!c) return { erreur: `je ne trouve pas la commune « ${q.ville || ''} ».` };
-      const sp = normSport(q.activite || 'route'), D = Math.max(3, q.distance_km || { marche: 8, rando: 12, course: 10, trail: 15, route: 50, gravel: 40, vtt: 25, cx: 20 }[sp]);
+      const sp = normSport(q.activite || 'route'), D = Math.max(3, q.distance_km || { marche: 8, rando: 12, course: 10, trail: 15, route: 50, gravel: 40, vtt: 25, cx: 20, nordique: 8, orientation: 6, skifond: 15, raquettes: 8 }[sp]);
       const S = [c.la, c.lo], C = towns.filter(t => t !== c).map(t => ({ t, d: hav(S, [t.la, t.lo]) })).filter(x => x.d > 0.8 && x.d * 2 * DETOUR < D * 1.2).sort((a, b) => b.d - a.d).slice(0, 90);
       let best = null;
       for (const a of C) { const e = Math.abs(a.d * 2 * DETOUR - D) * 1.15; if (!best || e < best.e) best = { e, w: [a.t] }; }
       if (!q.aller_retour) for (let i = 0; i < C.length; i++) for (let j = i + 1; j < C.length; j++) { const A = C[i], B = C[j], ab = hav([A.t.la, A.t.lo], [B.t.la, B.t.lo]); if (ab < 0.35 * Math.min(A.d, B.d)) continue; const e = Math.abs((A.d + ab + B.d) * DETOUR - D); if (!best || e < best.e) best = { e, w: [A.t, B.t] }; }
       if (!best || best.e > D * 0.35) return { erreur: `pas assez de communes autour de ${c.n} pour une boucle de ${Math.round(D)} km. Essaie une autre distance, ou importe un fichier GPX.` };
       const wp = [c, ...best.w].map(t => ({ n: t.n, d: t.d || '', la: t.la, lo: t.lo })), dist = wpDist(wp, true);
-      const L = { course: 'Course', trail: 'Trail', rando: 'Rando', marche: 'Marche', route: 'Vélo', gravel: 'Gravel', vtt: 'VTT', cx: 'Cyclo-cross' }[sp];
+      const L = { course: 'Course', trail: 'Trail', rando: 'Rando', marche: 'Marche', route: 'Vélo', gravel: 'Gravel', vtt: 'VTT', cx: 'Cyclo-cross', nordique: 'Marche nordique', orientation: 'Orientation', skifond: 'Ski de fond', raquettes: 'Raquettes' }[sp];
       const doc = routeDoc({ name: `${L} ${best.w.length > 1 ? 'en boucle' : 'aller-retour'} de ${c.n} par ${best.w.map(t => t.n).join(' et ')}`, sports: [sp], waypoints: wp, loop: true, estimated: true, distance: dist,
         track: encode([...wp, wp[0]].map(w => [w.la, w.lo, null])), notes: 'Parcours créé par Koli à partir des communes voisines : distance estimée (vol d\'oiseau × 1,3). Vérifiez l\'itinéraire sur Google Maps avant de partir.', ...(locate(c.la, c.lo) || {}) });
       const id = newId(); await db.doc('routes/' + id).set(doc);
@@ -937,7 +937,7 @@ const BIP_TOOLS = [
 const myAge = () => { const a = +((me && pseudos[me]) || {}).age; return a >= 5 && a <= 110 ? a : 0; };
 /** Zones cardio estimées : FC max ≈ 208 − 0,7 × âge (Tanaka). ponytail: formule générale, ±10 bpm selon les personnes ; une FC max mesurée ferait mieux. */
 const hrZones = a => { const m = Math.round(208 - 0.7 * a), z = p => Math.round(m * p); return { max: m, endu: [z(0.6), z(0.7)], tempo: [z(0.8), z(0.9)] }; };
-const BIP_SYS = `Tu es Koli, l'assistant de Départ, une application communautaire de parcours sportifs (course à pied, trail, randonnée, marche, vélo de route, gravel, VTT, cyclo-cross). Tu réponds en français, de façon brève, chaleureuse et concrète, avec une pointe d'énergie.
+const BIP_SYS = `Tu es Koli, l'assistant de Départ, une application communautaire de parcours sportifs (course à pied, trail, randonnée, marche, vélo de route, gravel, VTT, cyclo-cross, marche nordique, course d'orientation, ski de fond, raquettes). Tu réponds en français, de façon brève, chaleureuse et concrète, avec une pointe d'énergie.
 Règles :
 - Pour toute recherche de parcours, utilise l'outil chercher_parcours ; ne propose JAMAIS un parcours qui n'est pas dans ses résultats, n'invente ni nom, ni distance, ni lieu.
 - Durée demandée (ex. 1 h) : passe duree_min_minutes et duree_max_minutes autour de cette durée (ex. 45 à 75 min) et l'activité correspondante (marche = marche, à pied sans précision = marche et rando).
@@ -1147,7 +1147,7 @@ function liveView() {
 }
 
 /* ---------- le film du défi ---------- */
-const SCENE = { course: 'ville', trail: 'mont', rando: 'mont', marche: 'mont', route: 'route', gravel: 'route', vtt: 'foret', cx: 'foret' };
+const SCENE = { course: 'ville', trail: 'mont', rando: 'mont', marche: 'mont', route: 'route', gravel: 'route', vtt: 'foret', cx: 'foret', nordique: 'foret', orientation: 'foret', skifond: 'mont', raquettes: 'mont' };
 function defiDraw(c, t, d) {
   const x = c.getContext('2d'), W = 720, H = 1280, e = 1 - Math.pow(1 - Math.min(t / 2.5, 1), 3), sc = SCENE[normSport(d.sport)] || 'mont', bike = isBike(d.sport);
   const txt = (m, y, f, col, al = 'center') => { x.fillStyle = col || '#fff'; x.font = f + " 'Space Grotesk',Inter,system-ui,sans-serif"; x.textAlign = al; x.fillText(m, 360, y, 660); };
@@ -1169,7 +1169,7 @@ function defiDraw(c, t, d) {
   txt(APP_URL.replace(/^https?:\/\//, '').replace(/\/$/, ''), 1230, '28px', '#A7ADB5');
 }
 function defiData(key) {
-  const who = hasProfile() ? nm(me) : 'Un sportif', PH = { course: 'Tu cours plus vite ? 👟', trail: 'Tu grimpes mieux ? ⛰️', rando: 'Tu me suis ? 🥾', marche: 'On marche ensemble ? 🚶', route: 'Tu prends ma roue ? 🚴', gravel: 'Tu me suis dans les cailloux ? 🪨', vtt: 'Tu passes aussi ? 🌲', cx: 'Tu passes aussi ? 🌲' };
+  const who = hasProfile() ? nm(me) : 'Un sportif', PH = { course: 'Tu cours plus vite ? 👟', trail: 'Tu grimpes mieux ? ⛰️', rando: 'Tu me suis ? 🥾', marche: 'On marche ensemble ? 🚶', route: 'Tu prends ma roue ? 🚴', gravel: 'Tu me suis dans les cailloux ? 🪨', vtt: 'Tu passes aussi ? 🌲', cx: 'Tu passes aussi ? 🌲', nordique: 'On marche ensemble ? 🚶', orientation: 'Tu trouves les balises ? 🧭', skifond: 'On glisse ensemble ? ⛷️', raquettes: 'Tu fais la trace ? ❄️' };
   if (key === 'live' && live && live.done) return { who, sport: live.sport, km: live.done.km, sub: `en ${clock(live.done.ms)} · ${paceTxt(live.done.km, live.done.ms)}`, line: live.name, phrase: PH[live.sport] };
   if (key && key.startsWith('d:')) { const x = doneList(me).find(o => o.id === key.slice(2)), rt = x && routes.find(r => r.id === x.routeId); if (!rt) return null; const s = x.sport || sportsOf(rt)[0], k = x.km || rt.distance || 0;
     return { who, sport: s, km: k, sub: x.sec ? `en ${clock(x.sec * 1000)} · ${isBike(s) ? nf(k / (x.sec / 3600), 1) + ' km/h' : (p => `${Math.floor(p / 60)}'${pad(Math.round(p % 60))}/km`)(x.sec / k)}` : rt.elev ? nf(rt.elev) + ' m de dénivelé' : sportLabel(s), line: rt.name, phrase: PH[s] }; }
@@ -1312,14 +1312,16 @@ const ICO = { course: '<circle cx="15" cy="4" r="2"/><path d="M7 10l4-3 3 2 2 3h
   rando: '<circle cx="11" cy="4" r="2"/><path d="M11 7l-2 7 3 3v5"/><path d="M9 14l-2 8"/><path d="M11 8l4 3"/><path d="M16 9v13"/>',
   marche: '<circle cx="12" cy="4" r="2"/><path d="M12 7v7l-3 8"/><path d="M12 14l3 8"/><path d="M8 11l4-4 4 4"/>',
   trail: '<path d="m8 3 4 8 5-5 5 15H2L8 3z"/>', route: BIKE, gravel: BIKE, vtt: BIKE, cx: BIKE,
+  orientation: '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>', skifond: '<circle cx="14" cy="4" r="2"/><path d="M13 7l-3 6 3 3-1 5M10 13l-3 3M13 8l4 3M2 21l20-2"/>',
   all: '<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
   pin: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>', search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/>',
   plus: '<path d="M12 5v14M5 12h14"/>', chev: '<path d="m9 6 6 6-6 6"/>', mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/>', mappin: '<path d="M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/>', people: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>', path: '<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>', up: '<path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/>', heart: '<path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z"/>' };
 // pictos illustrés des activités (découpés dans la planche de l'utilisateur) ; cyclo-cross = vélo de gravel
-const PIC = { course: 'course', rando: 'rando', marche: 'marche', trail: 'trail', route: 'route', vtt: 'vtt', gravel: 'gravel', cx: 'cx' };
-const ico = (k, z = 24) => `<svg width="${z}" height="${z}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k] || ICO.all}</svg>`;
+const ICO_ALIAS = { nordique: 'marche', raquettes: 'rando' };
+const PIC = { course: 'course', rando: 'rando', marche: 'marche', trail: 'trail', route: 'route', vtt: 'vtt', gravel: 'gravel', cx: 'cx', nordique: 'nordique', orientation: 'orientation', skifond: 'skifond', raquettes: 'raquettes' };
+const ico = (k, z = 24) => `<svg width="${z}" height="${z}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k] || ICO[ICO_ALIAS[k]] || ICO.all}</svg>`;
 // photos du bandeau par activité ; « Toutes » ou mélange = toutes les photos. Une autre à chaque retour sur l'accueil (heroN)
-const HERO_IMG = { course: ['hero.webp'], trail: ['hero-trail.webp'], rando: ['hero-rando.webp'], marche: ['hero-rando.webp'], route: ['hero-velo.webp'], gravel: ['hero-velo.webp'], vtt: ['hero-vtt.webp'], cx: ['hero-cx.webp'] };
+const HERO_IMG = { course: ['hero.webp'], trail: ['hero-trail.webp'], rando: ['hero-rando.webp'], marche: ['hero-marche.webp'], route: ['hero-velo.webp'], gravel: ['hero-gravel.webp'], vtt: ['hero-vtt.webp'], cx: ['hero-cx.webp'], nordique: ['hero-nordique.webp'], orientation: ['hero-orientation.webp'], skifond: ['hero-ski.webp'], raquettes: ['hero-raquettes.webp'] };
 const HERO_ALL = [...new Set(Object.values(HERO_IMG).flat())];
 let heroN = Math.floor(Math.random() * 60);
 const heroImg = () => { const L = lf.sports.length === 1 && HERO_IMG[lf.sports[0]] || HERO_ALL; return L[heroN % L.length]; };
@@ -1352,7 +1354,7 @@ function spxUpd(x) { const b = x.nextElementSibling; if (!b) return; b.hidden = 
 app.addEventListener('scroll', e => { if (e.target.classList && e.target.classList.contains('spx')) spxUpd(e.target); }, true);
 addEventListener('resize', () => app.querySelectorAll('.spx').forEach(spxUpd));
 function activitySearchCard() {
-  const tiles = [...SPORTS.map(x => [x[0], x[1]]), ['', 'Toutes']].map(([k, l]) => `<button data-act="homeSport" data-id="${k}" aria-pressed="${k ? lf.sports.length === 1 && lf.sports[0] === k : !lf.sports.length}">${PIC[k] ? `<img src="pic/${PIC[k]}.webp" alt="" width="56" height="56">` : ico(k || 'all', 28)}<span>${esc(l)}</span></button>`).join('');
+  const tiles = [...SPORTS.map(x => [x[0], x[0] === 'orientation' ? 'Orientation' : x[1]]), ['', 'Toutes']].map(([k, l]) => `<button data-act="homeSport" data-id="${k}" aria-pressed="${k ? lf.sports.length === 1 && lf.sports[0] === k : !lf.sports.length}">${PIC[k] ? `<img src="pic/${PIC[k]}.webp" alt="" width="56" height="56">` : ico(k || 'all', 28)}<span>${esc(l)}</span></button>`).join('');
   return `<div class="card hcard"><div class="spw"><div class="spx" role="group" aria-label="Activités">${tiles}</div><button class="spn" data-act="spxNext" aria-label="Voir les autres activités">${ico('chev', 18)}</button></div>
     <div class="hbtns"><button class="btn p" data-act="goNear">${ico('pin', 20)}Près de moi</button><button class="btn" data-act="goOut">${ico('search', 24).replace('<svg ', '<svg class="lg" ')}Une ville</button></div></div>`;
 }

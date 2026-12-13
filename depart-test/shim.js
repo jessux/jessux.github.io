@@ -317,12 +317,12 @@
   /* ---------- Koli local : compréhension par mots-clés, sans IA ---------- */
   const N = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[-'’]/g, ' ').replace(/\s+/g, ' ').trim();
   const pick = a => a[Math.floor(Math.random() * a.length)];
-  const SP = [['cx', /cyclo ?cross/], ['vtt', /\bvtt\b|velo tout terrain|mountain bike/], ['gravel', /gravel/], ['trail', /\btrail/], ['rando', /\brando|randonnee/], ['marche', /\bmarche|balade|promenade|marcher/], ['course', /\bcourse a pied|\bcourir|running|footing|jogging|\brun\b|\bcourse\b/], ['route', /\bvelo|\broute\b|rouler|cyclo|\bbike|\bbicyclette/]];
+  const SP = [['nordique', /marche nordique|nordic walk/], ['orientation', /orientation/], ['skifond', /ski de fond|\bski\b|skating/], ['raquettes', /raquette/], ['cx', /cyclo ?cross/], ['vtt', /\bvtt\b|velo tout terrain|mountain bike/], ['gravel', /gravel/], ['trail', /\btrail/], ['rando', /\brando|randonnee/], ['marche', /\bmarche|balade|promenade|marcher/], ['course', /\bcourse a pied|\bcourir|running|footing|jogging|\brun\b|\bcourse\b/], ['route', /\bvelo|\broute\b|rouler|cyclo|\bbike|\bbicyclette/]];
   const WORDN = { une: 1, un: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, dix: 10, quinze: 15, vingt: 20, trente: 30, quarante: 40, cinquante: 50, cent: 100 };
   function parse(raw) {
     const t = N(raw).replace(/\b(une|un|deux|trois|quatre|cinq|six|dix|quinze|vingt|trente|quarante|cinquante|cent)\b(?= ?(km|kilometre|h\b|heure|minute|min\b|propos))/g, m => WORDN[m]);
     const q = { sports: [] };
-    for (const [k, re] of SP) if (re.test(t) && !(k === 'route' && q.sports.some(s => ['vtt', 'gravel', 'cx'].includes(s))) && !(k === 'course' && /course (officielle|sur route)/.test(t) && !/courir|running|a pied/.test(t))) q.sports.push(k);
+    for (const [k, re] of SP) if (re.test(t) && !(k === 'route' && q.sports.some(s => ['vtt', 'gravel', 'cx'].includes(s))) && !(k === 'marche' && q.sports.includes('nordique')) && !(k === 'course' && q.sports.includes('orientation')) && !(k === 'course' && /course (officielle|sur route)/.test(t) && !/courir|running|a pied/.test(t))) q.sports.push(k);
     let m;
     if ((m = t.match(/(?:entre|de) (\d+(?:[.,]\d+)?) (?:et|a) (\d+(?:[.,]\d+)?) ?(?:km|kilometre)/))) { q.dmin = +m[1].replace(',', '.'); q.dmax = +m[2].replace(',', '.'); }
     else if ((m = t.match(/(\d+(?:[.,]\d+)?) ?(?:km|kilometre|bornes)/))) q.km = +m[1].replace(',', '.');
@@ -353,7 +353,7 @@
     }
     return best;
   }
-  const label = k => ({ course: 'course à pied', trail: 'trail', rando: 'randonnée', marche: 'marche', route: 'vélo de route', gravel: 'gravel', vtt: 'VTT', cx: 'cyclo-cross' })[k] || k;
+  const label = k => ({ course: 'course à pied', trail: 'trail', rando: 'randonnée', marche: 'marche', route: 'vélo de route', gravel: 'gravel', vtt: 'VTT', cx: 'cyclo-cross', nordique: 'marche nordique', orientation: 'course d\'orientation', skifond: 'ski de fond', raquettes: 'raquettes' })[k] || k;
   const dur = m => m >= 60 ? Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + String(Math.round(m % 60)).padStart(2, '0') : '') : Math.round(m) + ' min';
   const HI = ['Koli, me voilà !', 'Salut, c\'est Koli !', 'Accroche ton dossard…', 'Chaussures lacées ? On y va !', 'Hop hop hop !'];
   async function localBip(conv, { tools }) {
@@ -368,7 +368,7 @@
       if (!town && !q.moi) return { text: `Je veux bien te tracer une boucle, mais depuis où ? Dis par exemple « crée une boucle de 30 km à vélo depuis Vailhauquès », ou « … autour de moi ».\nPARCOURS:` };
       const sp = q.sports[0] || 'route';
       let km = q.km || (q.dmin ? (q.dmin + q.dmax) / 2 : 0);
-      if (!km && q.min) km = Math.round(q.min / 60 * ({ course: 10, trail: 8, rando: 4.5, marche: 5, route: 25, gravel: 20, vtt: 15, cx: 15 })[sp]);
+      if (!km && q.min) km = Math.round(q.min / 60 * ({ course: 10, trail: 8, rando: 4.5, marche: 5, route: 25, gravel: 20, vtt: 15, cx: 15, nordique: 6, orientation: 7, skifond: 10, raquettes: 3.5 })[sp]);
       const r = await T.creer_parcours.execute({ activite: sp, depart: q.moi && !town ? 'moi' : 'ville', ville: town && town.n, distance_km: km || undefined, aller_retour: q.aller === 'ar' });
       if (r.erreur) return { text: `Oups, ${r.erreur}\nPARCOURS:` };
       return { text: `${pick(HI)} Tout chaud sorti du four : « ${r.nom} », ≈ ${r.distance_km} km de ${label(sp)} par ${r.etapes.join(' → ')}.\nC'est une estimation à vol d'oiseau × 1,3 : vérifie l'itinéraire sur Google Maps avant de partir. Il est publié sous ton pseudo (+50 points !).\nPARCOURS: ${r.id}` };
