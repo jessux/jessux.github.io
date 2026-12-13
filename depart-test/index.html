@@ -1311,9 +1311,9 @@ const ICO = { course: '<circle cx="15" cy="4" r="2"/><path d="M7 10l4-3 3 2 2 3h
   pin: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>', search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/>',
   plus: '<path d="M12 5v14M5 12h14"/>', chev: '<path d="m9 6 6 6-6 6"/>', mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/>', mappin: '<path d="M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/>', people: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>', path: '<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>', up: '<path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/>', heart: '<path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z"/>' };
 const ico = (k, z = 24) => `<svg width="${z}" height="${z}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k] || ICO.all}</svg>`;
-// photo du bandeau selon l'activité cochée (une seule famille) ; ponytail: ajouter une famille = déposer sa photo et l'ajouter ici
-const HERO_IMG = { pied: 'hero.webp' };
-const heroImg = () => { const fam = [...new Set(lf.sports.map(k => (SPORTS.find(x => x[0] === k) || [])[2]))]; return (fam.length === 1 && HERO_IMG[fam[0]]) || 'hero.webp'; };
+// photo du bandeau selon les activités cochées : si elles partagent une photo, on l'affiche ; sinon le coureur (course, trail, « Toutes »)
+const HERO_IMG = { rando: 'hero-rando.webp', marche: 'hero-rando.webp', route: 'hero-velo.webp', gravel: 'hero-velo.webp', vtt: 'hero-velo.webp', cx: 'hero-velo.webp' };
+const heroImg = () => { const p = [...new Set(lf.sports.map(k => HERO_IMG[k] || 'hero.webp'))]; return p.length === 1 ? p[0] : 'hero.webp'; };
 // bandeau : photo hero.webp (générée avec Gemini pour Départ) par-dessus une illustration vectorielle de secours
 const HERO_SVG = `<svg viewBox="0 0 400 250" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs>
 <linearGradient id="hsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16262C"/><stop offset=".35" stop-color="#5A3B3A"/><stop offset=".62" stop-color="#E37A3E"/><stop offset=".8" stop-color="#FFC27A"/></linearGradient>
