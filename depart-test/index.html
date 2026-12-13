@@ -6,6 +6,7 @@
 <title>Départ – parcours de la communauté</title>
 <meta name="claude:search" content="Application web communautaire de parcours sportifs (vélo de route, gravel, VTT, cyclo-cross, course à pied, trail, randonnée, marche). Chacun publie ses parcours (GPX ou villes étapes) sous un pseudo, sans e-mail, suit d'autres sportifs et partage son profil par lien ou QR code. Recherche près de soi, carte de France, parcours officiels de courses, notes de difficulté et de paysage, statistiques personnelles.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preload" as="image" href="hero.webp" type="image/webp">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap">
 <style>
 /* VOICE: un outil de club, direct et sportif, lisible en plein soleil au point de RDV
@@ -80,7 +81,7 @@ button{cursor:pointer}
 .home .top .brand{display:none}
 @media (max-width:720px){.home .top{padding:0}}
 .hhero{position:relative;overflow:hidden;margin:0 -16px;min-height:250px;padding:16px 16px 40px;color:#fff;background:var(--forest)}
-.hhero>svg{position:absolute;inset:0;width:100%;height:100%}
+.hhero>svg,.hhero>img{position:absolute;inset:0;width:100%;height:100%}.hhero>img{object-fit:cover;object-position:68% 35%}
 .hhero::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,18,14,.6),rgba(10,18,14,.2) 55%,transparent 80%)}
 .hhero>div{position:relative;z-index:1}
 .hhero .brand{font-size:30px;color:#fff}
@@ -1303,7 +1304,7 @@ const ICO = { course: '<circle cx="15" cy="4" r="2"/><path d="M7 10l4-3 3 2 2 3h
   pin: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>', search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/>',
   plus: '<path d="M12 5v14M5 12h14"/>', chev: '<path d="m9 6 6 6-6 6"/>', mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/>', mappin: '<path d="M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/>', people: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>', heart: '<path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z"/>' };
 const ico = (k, z = 24) => `<svg width="${z}" height="${z}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k] || ICO.all}</svg>`;
-// illustration vectorielle du bandeau (fond de secours, libre de droits) ; ponytail: pas encore de photo, en ajouter une = un <img> en tête de .hero
+// bandeau : photo hero.webp (générée avec Gemini pour Départ) par-dessus une illustration vectorielle de secours
 const HERO_SVG = `<svg viewBox="0 0 400 250" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs>
 <linearGradient id="hsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16262C"/><stop offset=".35" stop-color="#5A3B3A"/><stop offset=".62" stop-color="#E37A3E"/><stop offset=".8" stop-color="#FFC27A"/></linearGradient>
 <radialGradient id="hsun" cx="300" cy="150" r="120" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFF1C9"/><stop offset=".12" stop-color="#FFD58C" stop-opacity=".95"/><stop offset=".45" stop-color="#FF9E55" stop-opacity=".35"/><stop offset="1" stop-color="#FF9E55" stop-opacity="0"/></radialGradient>
@@ -1325,7 +1326,7 @@ const MAP_SVG = `<svg width="96" height="96" viewBox="0 0 84 84" aria-hidden="tr
 
 function heroHeader() {
   const lv = hasProfile() && levelOf(me);
-  return `<section class="hhero" aria-label="Bienvenue">${HERO_SVG}<div class="row"><div class="brand">Départ<i>.</i></div>${lv ? `<button class="lvbadge" data-act="openUser" data-id="${esc(me)}" aria-label="Statut ${esc(lv.n)} : voir mon profil"><span aria-hidden="true">${lv.e}</span>${esc(lv.n)}</button>` : ''}</div>
+  return `<section class="hhero" aria-label="Bienvenue">${HERO_SVG}<img src="hero.webp" alt="" fetchpriority="high" decoding="async" onerror="this.remove()"><div class="row"><div class="brand">Départ<i>.</i></div>${lv ? `<button class="lvbadge" data-act="openUser" data-id="${esc(me)}" aria-label="Statut ${esc(lv.n)} : voir mon profil"><span aria-hidden="true">${lv.e}</span>${esc(lv.n)}</button>` : ''}</div>
     <div><p class="hi">${hasProfile() ? 'Salut ' + esc(nm(me)) + ' 👋' : 'Salut !'}</p><h1>On part où aujourd'hui ?</h1><svg class="swoosh" width="120" height="12" viewBox="0 0 120 12" aria-hidden="true"><path d="M3 9C35 3 75 2 117 5" fill="none" stroke="var(--acc)" stroke-width="4" stroke-linecap="round"/></svg></div></section>`;
 }
 function activitySearchCard() {
