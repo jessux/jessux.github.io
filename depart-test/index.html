@@ -98,7 +98,7 @@ button{cursor:pointer}
 .spx button[aria-pressed=true]{background:#FDE8D8;border:2px solid var(--acc);color:#A5310C}.spx button[aria-pressed=true] svg{color:var(--acc)}
 .spx button{box-shadow:0 1px 4px rgba(15,25,20,.05)}
 .hbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px}.hbtns .btn{min-height:50px;padding:0 6px;gap:6px;font-size:clamp(13px,4.3vw,16px);font-weight:700;border-radius:16px;white-space:nowrap}.hbtns .btn svg{flex:none;width:18px;height:18px}.hbtns .btn .lg{width:24px;height:24px}
-.bipcard.h{position:relative;overflow:hidden;min-height:96px;margin:0 0 20px;padding:16px;background:linear-gradient(100deg,#172820 40%,#21392C);box-shadow:0 8px 24px rgba(23,40,32,.25)}.bipcard.h>*{position:relative}.bipcard.h>.deco{position:absolute;right:0;bottom:0;height:100%;width:70%}.bipcard.h .ic{width:52px;height:52px;font-size:32px}
+.bipcard.h{position:relative;overflow:hidden;min-height:96px;margin:0 0 20px;padding:16px;background:linear-gradient(100deg,#172820 40%,#21392C);box-shadow:0 8px 24px rgba(23,40,32,.25)}.bipcard.h>*{position:relative}.bipcard.h>.deco{position:absolute;right:0;bottom:0;height:100%;width:70%}.bipcard.h .ic{width:58px;height:58px;font-size:32px}
 .hsec h2 svg{color:var(--acc);vertical-align:-3px;margin-right:6px}
 .hsec{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 12px}.hsec h2{font:700 20px/1.2 Inter,sans-serif}
 .hsec button{flex:none;white-space:nowrap;border:0;background:none;color:var(--acc-ink);font:600 14px Inter,sans-serif;min-height:44px;padding:0 4px}
@@ -119,6 +119,7 @@ button{cursor:pointer}
 .mp .n{font-size:14px}.mp .n b{font:800 28px/1 Inter,sans-serif;margin-right:4px}.mp .m{display:flex;align-items:center;gap:6px;font:600 13px Inter,sans-serif}.mp .m svg{color:var(--acc)}
 .cr{display:flex;gap:14px;align-items:center;padding:16px;margin-bottom:20px}.cr>svg{flex:none;border-radius:14px}
 .cr h2{font:700 17px/1.25 Inter,sans-serif}.cr p{margin:4px 0 12px;font-size:14px;color:var(--mute)}
+.bipic{display:inline-block;flex:none;width:44px;height:44px;font-size:0!important;border-radius:50%;box-shadow:0 0 0 2px var(--acc);background:url(bipbip.webp) center/contain no-repeat!important}
 .note{font-size:13px;color:var(--mute);background:var(--soft);border-radius:12px;padding:10px 12px;margin:12px 0}
 </style>
 <div class="wrap">
@@ -128,7 +129,7 @@ button{cursor:pointer}
   </header>
   <main id="app"><div class="card empty"><p class="mute">Chargement des parcours…</p></div></main>
 </div>
-<button class="bipfab" id="bipBtn" hidden aria-label="Ouvrir Bip Bip, l'assistant"><span class="ic" aria-hidden="true">💨</span><span><b>Bip Bip</b><small>Demandez-moi un parcours</small></span></button>
+<button class="bipfab" id="bipBtn" hidden aria-label="Ouvrir Bip Bip, l'assistant"><span class="ic bipic" aria-hidden="true"></span><span><b>Bip Bip</b><small>Demandez-moi un parcours</small></span></button>
 <div id="confetti" aria-hidden="true"></div>
 <div id="toast" role="status" aria-live="polite" style="position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--dark);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:9;display:none;max-width:90vw"></div>
 
@@ -679,7 +680,7 @@ function routeFormView() {
   const d = draft, isEdit = !!d.id;
   return `<h1 style="font-size:28px;margin:4px 0 6px">${isEdit ? 'Modifier le parcours' : 'Créer un parcours'}</h1>
   <p class="mute" style="margin:0 0 16px">${isEdit ? 'Vos modifications sont visibles tout de suite.' : 'Votre parcours est publié tout de suite, sous votre pseudo. Vos abonnés le verront sur leur accueil.'}</p>
-  ${isEdit ? '' : `<button class="bipcard" data-act="bipCreate"><span class="ic" aria-hidden="true">💨</span><span style="flex:1"><b style="display:block;font:700 20px/1.15 'Space Grotesk',Inter,sans-serif">Créer avec Bip Bip</b><span style="display:block;color:#D3D7DC;margin-top:2px;font-size:14px">Dites l'activité, la distance et le départ : il trace la boucle et la publie${dict ? ' · 🎤' : ''}</span></span><span aria-hidden="true" style="font-size:26px">→</span></button><div class="sec">Ou à partir d'un fichier GPX</div>`}
+  ${isEdit ? '' : `<button class="bipcard" data-act="bipCreate"><span class="ic bipic" aria-hidden="true"></span><span style="flex:1"><b style="display:block;font:700 20px/1.15 'Space Grotesk',Inter,sans-serif">Créer avec Bip Bip</b><span style="display:block;color:#D3D7DC;margin-top:2px;font-size:14px">Dites l'activité, la distance et le départ : il trace la boucle et la publie${dict ? ' · 🎤' : ''}</span></span><span aria-hidden="true" style="font-size:26px">→</span></button><div class="sec">Ou à partir d'un fichier GPX</div>`}
   <form id="routeForm" novalidate>
     ${gpxBlock(d)}
     ${sportMulti(d)}
@@ -947,7 +948,7 @@ function bipCards(ids) { const L = ids.map(i => routes.find(r => r.id === i)).fi
 function splitIds(t) { const m = String(t || '').match(/\n?\s*PARCOURS\s*:\s*([^\n]*)\s*$/i); return m ? { text: t.slice(0, m.index).trim(), ids: m[1].split(/[,\s]+/).map(x => x.trim()).filter(Boolean) } : { text: String(t || '').replace(/\n?\s*PARCOURS\s*:?\s*$/i, '').trim(), ids: [] }; }
 function bipView() {
   const msgs = bipMsgs.map(m => m.role === 'user' ? `<div class="msg u">${esc(m.content)}</div>` : `<div class="msg b">${esc(splitIds(m.content).text || '…')}</div>${bipCards(splitIds(m.content).ids)}`).join('');
-  return `<div class="row" style="margin:4px 0 6px"><h1 style="font-size:${bipMsgs.length ? 22 : 30}px">💨 Bip Bip</h1><div style="display:flex;gap:6px">${tts ? `<button class="btn sm" data-act="bipVoice" aria-pressed="${speakOn}" aria-label="${speakOn ? 'Bip Bip répond à voix haute : couper' : 'Bip Bip répond à voix haute : activer'}" title="Réponse à voix haute">${speakOn ? '🔊 Voix' : '🔇 Muet'}</button>` : ''}${bipMsgs.length ? '<button class="btn sm" data-act="bipReset" aria-label="Nouvelle conversation">↺ Nouveau</button>' : ''}</div></div>
+  return `<div class="row" style="margin:4px 0 6px"><h1 style="font-size:${bipMsgs.length ? 22 : 30}px;display:flex;align-items:center;gap:8px"><span class="bipic" style="width:40px;height:40px" aria-hidden="true"></span>Bip Bip</h1><div style="display:flex;gap:6px">${tts ? `<button class="btn sm" data-act="bipVoice" aria-pressed="${speakOn}" aria-label="${speakOn ? 'Bip Bip répond à voix haute : couper' : 'Bip Bip répond à voix haute : activer'}" title="Réponse à voix haute">${speakOn ? '🔊 Voix' : '🔇 Muet'}</button>` : ''}${bipMsgs.length ? '<button class="btn sm" data-act="bipReset" aria-label="Nouvelle conversation">↺ Nouveau</button>' : ''}</div></div>
   ${bipMsgs.length ? '' : '<p class="mute" style="margin:0 0 12px">Demandez en quelques mots : Bip Bip cherche dans les parcours de la communauté, ou en crée un pour vous (« crée une boucle vélo de 40 km depuis Vailhauquès »).</p>'}
   ${sample === null ? '<div class="card empty"><p class="mute">Bip Bip n\'est pas disponible ici.</p></div>' : ''}
   <div id="bipLog">${msgs || `<div class="msg b">Bip Bip ! Dites-moi ce que vous voulez faire : activité, durée ou distance, et où. Par exemple :</div><div class="chips">${BIP_SUGG.map((t, i) => `<button class="chip" data-act="bipSugg" data-id="${i}" style="text-align:left;height:auto;padding:8px 14px">${esc(t)}</button>`).join('')}</div>`}
@@ -1013,7 +1014,7 @@ function coach(t) {
   if (live.mute) return;
   try { const u = new SpeechSynthesisUtterance(t.replace(/[^\p{L}\p{N}\s.,!?'’:;%-]/gu, '')); u.lang = 'fr-FR'; const v = window.frVoice && frVoice(); if (v) u.voice = v; speechSynthesis.speak(u); } catch (e) {}
 }
-const liveLog = () => live.log.map((x, i) => `<div class="msg b" style="${i ? 'opacity:.55' : ''}">💨 ${esc(x.t)}</div>`).join('');
+const liveLog = () => live.log.map((x, i) => `<div class="msg b" style="${i ? 'opacity:.55' : ''}"><span class="bipic" style="width:22px;height:22px;vertical-align:-6px;margin-right:4px" aria-hidden="true"></span>${esc(x.t)}</div>`).join('');
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const elapsed = () => live ? (live.paused ? live.pausedAt : Date.now()) - live.t0 - live.pauseMs : 0;
 function paceTxt(km, ms) { if (!km || km < 0.05) return '—'; return isBike(live.sport) ? nf(km / (ms / 36e5), 1) + ' km/h' : (() => { const s = ms / 1000 / km; return `${Math.floor(s / 60)}'${pad(Math.round(s % 60))}/km`; })(); }
@@ -1348,7 +1349,7 @@ function activitySearchCard() {
   return `<div class="card hcard"><div class="spx" role="group" aria-label="Activités">${tiles}</div>
     <div class="hbtns"><button class="btn p" data-act="goNear">${ico('pin', 20)}Près de moi</button><button class="btn" data-act="goOut">${ico('search', 24).replace('<svg ', '<svg class="lg" ')}Une ville</button></div></div>`;
 }
-const bipAssistantCard = () => `<button class="bipcard h" data-act="bip"><span class="ic" aria-hidden="true">💨</span><span style="flex:1"><b style="display:block;font:700 20px/1.15 Inter,sans-serif">Bip Bip</b><span style="display:flex;align-items:center;gap:6px;color:#D3DDD6;margin-top:2px;font-size:14px">Ton assistant sportif IA${dict ? ico('mic', 16) : ''}</span></span>${ico('chev', 26)}<svg class="deco" viewBox="0 0 240 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="bw" x1="0" x2="1"><stop offset="0" stop-color="#F04D18" stop-opacity="0"/><stop offset=".6" stop-color="#F04D18" stop-opacity=".55"/><stop offset="1" stop-color="#FF8A3D" stop-opacity=".9"/></linearGradient></defs><path d="M0 100C60 92 110 60 170 64S230 40 240 30V100z" fill="url(#bw)" opacity=".55"/><path d="M40 100C100 90 140 74 190 76S232 60 240 52" fill="none" stroke="#FF8A3D" stroke-width="2.5" opacity=".9"/><path d="M150 30l3 8 8 3-8 3-3 8-3-8-8-3 8-3zM176 18l2 4 4 2-4 2-2 4-2-4-4-2 4-2z" fill="#FFC857"/></svg></button>`;
+const bipAssistantCard = () => `<button class="bipcard h" data-act="bip"><span class="ic bipic" aria-hidden="true"></span><span style="flex:1"><b style="display:block;font:700 20px/1.15 Inter,sans-serif">Bip Bip</b><span style="display:flex;align-items:center;gap:6px;color:#D3DDD6;margin-top:2px;font-size:14px">Ton assistant sportif IA${dict ? ico('mic', 16) : ''}</span></span>${ico('chev', 26)}<svg class="deco" viewBox="0 0 240 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="bw" x1="0" x2="1"><stop offset="0" stop-color="#F04D18" stop-opacity="0"/><stop offset=".6" stop-color="#F04D18" stop-opacity=".55"/><stop offset="1" stop-color="#FF8A3D" stop-opacity=".9"/></linearGradient></defs><path d="M0 100C60 92 110 60 170 64S230 40 240 30V100z" fill="url(#bw)" opacity=".55"/><path d="M40 100C100 90 140 74 190 76S232 60 240 52" fill="none" stroke="#FF8A3D" stroke-width="2.5" opacity=".9"/><path d="M150 30l3 8 8 3-8 3-3 8-3-8-8-3 8-3zM176 18l2 4 4 2-4 2-2 4-2-4-4-2 4-2z" fill="#FFC857"/></svg></button>`;
 function homeRouteCard(r) {
   const s = sportsOf(r)[0], e = elevOf(r), d = distTo(r), lk = likesOf(r.id).length, on = iLike(r.id);
   return `<div class="rc"><button class="rco" data-act="openRoute" data-id="${esc(r.id)}" aria-label="Voir ${esc(r.name)}"></button><div class="v">${thumb(r, 4)}<span class="sp" title="${esc(sportLabel(s))}">${ico(s, 18)}</span></div>
