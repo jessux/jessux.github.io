@@ -22,9 +22,10 @@
   }
   async function refresh() {
     if (!API()) return;
-    try { remote = await call('/communaute', { auth: auth() }); ls.set('depart-commu', JSON.stringify(remote)); } catch (e) { return; }
+    let j0, m0 = JSON.stringify(mod);
+    try { remote = await call('/communaute', { auth: auth() }); j0 = JSON.stringify(remote); if (j0 === ls.get('depart-commu')) j0 = null; else ls.set('depart-commu', j0); } catch (e) { return; }
     if (adminKey()) try { mod = await call('/moderation', { cle: adminKey() }); } catch (e) { mod = null; }
-    notify();
+    if (j0 || JSON.stringify(mod) !== m0) notify();  // rien de neuf : pas de nouveau rendu (l'écran clignotait chaque minute)
     bkAuto();
   }
   setInterval(() => { if (!document.hidden) refresh(); }, 60e3);
@@ -313,7 +314,7 @@
     };
   }
 
-  /* ---------- Bip bip local : compréhension par mots-clés, sans IA ---------- */
+  /* ---------- Bip Bip local : compréhension par mots-clés, sans IA ---------- */
   const N = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[-'’]/g, ' ').replace(/\s+/g, ' ').trim();
   const pick = a => a[Math.floor(Math.random() * a.length)];
   const SP = [['cx', /cyclo ?cross/], ['vtt', /\bvtt\b|velo tout terrain|mountain bike/], ['gravel', /gravel/], ['trail', /\btrail/], ['rando', /\brando|randonnee/], ['marche', /\bmarche|balade|promenade|marcher/], ['course', /\bcourse a pied|\bcourir|running|footing|jogging|\brun\b|\bcourse\b/], ['route', /\bvelo|\broute\b|rouler|cyclo|\bbike|\bbicyclette/]];
@@ -354,7 +355,7 @@
   }
   const label = k => ({ course: 'course à pied', trail: 'trail', rando: 'randonnée', marche: 'marche', route: 'vélo de route', gravel: 'gravel', vtt: 'VTT', cx: 'cyclo-cross' })[k] || k;
   const dur = m => m >= 60 ? Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + String(Math.round(m % 60)).padStart(2, '0') : '') : Math.round(m) + ' min';
-  const HI = ['Bip bip ! 💨', 'Bip bip, me voilà !', 'Accroche ton dossard…', 'Chaussures lacées ? Bip bip !', 'Hop hop hop !'];
+  const HI = ['Bip Bip ! 💨', 'Bip Bip, me voilà !', 'Accroche ton dossard…', 'Chaussures lacées ? Bip Bip !', 'Hop hop hop !'];
   async function localBip(conv, { tools }) {
     const T = Object.fromEntries(tools.map(x => [x.name, x]));
     const last = conv[conv.length - 1].content.split('Première demande : ').pop();
@@ -386,7 +387,7 @@
     return { text: `${pick(HI)} Voilà ${r.parcours.length > 1 ? 'mes ' + r.parcours.length + ' idées' : 'mon idée'}${r.centre ? ' autour de ' + r.centre : ''}${widened} :\n${lines.join('\n')}\nDurées estimées avec des allures types. ${pick(['Le canapé peut attendre.', 'Les excuses, elles, restent à la maison.', 'Pense à la gourde !', 'Le coyote n\'a qu\'à bien se tenir.'])}\nPARCOURS: ${r.parcours.map(p => p.id).join(',')}` };
   }
 
-  /* ---------- Bip bip IA : relais OpenRouter (window.BIP_URL), outils exécutés ici ; mots-clés si l'IA ne répond pas ---------- */
+  /* ---------- Bip Bip IA : relais OpenRouter (window.BIP_URL), outils exécutés ici ; mots-clés si l'IA ne répond pas ---------- */
   async function aiBip(conv, opts) {
     const url = window.BIP_URL; if (!url) return localBip(conv, opts);
     const T = Object.fromEntries(opts.tools.map(x => [x.name, x]));
