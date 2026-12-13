@@ -1340,7 +1340,7 @@ function heroHeader() {
     <div><p class="hi">${hasProfile() ? 'Salut ' + esc(nm(me)) + ' 👋' : 'Salut !'}</p><h1>On part où aujourd'hui ?</h1><svg class="swoosh" width="120" height="12" viewBox="0 0 120 12" aria-hidden="true"><path d="M3 9C35 3 75 2 117 5" fill="none" stroke="var(--acc)" stroke-width="4" stroke-linecap="round"/></svg></div></section>`;
 }
 function activitySearchCard() {
-  const tiles = [['', 'Toutes'], ...SPORTS.map(x => [x[0], x[1]])].map(([k, l]) => `<button data-act="exSport" data-id="${k}" aria-pressed="${k ? lf.sports.includes(k) : !lf.sports.length}">${ico(k || 'all', 28)}<span>${esc(l)}</span></button>`).join('');
+  const tiles = [['', 'Toutes'], ...SPORTS.map(x => [x[0], x[1]])].map(([k, l]) => `<button data-act="homeSport" data-id="${k}" aria-pressed="${k ? lf.sports.length === 1 && lf.sports[0] === k : !lf.sports.length}">${ico(k || 'all', 28)}<span>${esc(l)}</span></button>`).join('');
   return `<div class="card hcard"><div class="spx" role="group" aria-label="Activités">${tiles}</div>
     <div class="hbtns"><button class="btn p" data-act="goNear">${ico('pin', 20)}Près de moi</button><button class="btn" data-act="goOut">${ico('search', 20)}Une ville</button></div></div>`;
 }
@@ -1373,10 +1373,13 @@ function communitySection(R) {
   return `<section class="hsect cgrid">${fc}${mc}</section>`;
 }
 function listView() {
-  const R = routes.filter(sportOk);
   let h = heroHeader() + activitySearchCard();
   if (me && loaded.profiles && !hasProfile()) h += `<div class="card row" style="border-color:var(--acc);padding:10px 12px;margin-bottom:20px"><span class="small"><b>Bienvenue !</b> Choisis un pseudo pour publier et suivre des sportifs, sans e-mail.</span><button class="btn p sm" data-act="profile" style="flex:none">C'est parti</button></div>`;
-  h += bipAssistantCard() + popularRoutesSection(R) + createRouteCard() + communitySection(R);
+  return h + bipAssistantCard() + `<div id="homeDyn">${homeDyn()}</div>`;
+}
+function homeDyn() {
+  const R = routes.filter(sportOk);
+  let h = popularRoutesSection(R) + createRouteCard() + communitySection(R);
   const fresh = R.filter(r => !imp(r.createdBy)).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 10);  // OSM : import sans date, pas une nouveauté
   if (fresh.length) h += `<section class="hsect"><div class="hsec"><h2>Nouveautés</h2></div>${tileRow(fresh)}</section>`;
   const off = R.filter(offOf).sort((a, b) => (offOf(a).date || '9').localeCompare(offOf(b).date || '9')).slice(0, 10);
@@ -1694,6 +1697,7 @@ function townResults() {
 /* ---------- rendu & navigation ---------- */
 let hist = [];
 function render() {
+  const vk = view.name + (view.id || ''), sx = render.vk === vk ? [...app.querySelectorAll('.spx,.rowscroll')].map(e => e.scrollLeft) : null;
   try { localStorage.setItem('depart.here', JSON.stringify(here)); localStorage.setItem('depart.sports', JSON.stringify(lf.sports)); } catch (e) {}
   if (here) osmLoad();
   // menus toujours en haut et toujours les mêmes : la page en cours est surlignée au lieu d'être masquée
@@ -1714,7 +1718,8 @@ function render() {
   else if (view.name === 'profile') { if (app.dataset.v !== 'profile' || view.redraw) { app.innerHTML = profileView(); view.redraw = false; } if (view.zoneMap) setTimeout(zoneMapDraw, 0); }
   else if (view.name === 'bip') { if (!(app.dataset.v === 'bip' && (listening || (document.activeElement && document.activeElement.id === 'bipQ')))) app.innerHTML = bipView(); }
   else { app.innerHTML = view.name === 'community' ? communityView() : view.name === 'lib' ? libView() : view.name === 'stats' ? statsView() : view.name === 'share' ? shareView() : view.name === 'live' ? liveView() : listView(); if (view.name === 'lib' && exTab === 'map') bindMap(); }
-  app.dataset.v = view.name + (view.id || '');
+  app.dataset.v = vk; render.vk = vk;
+  if (sx) app.querySelectorAll('.spx,.rowscroll').forEach((e, i) => { if (sx[i]) e.scrollLeft = sx[i]; });
   if (view.name === 'rv') drawMap();
   if (view.name === 'live' && live && !live.done) liveMap();
   checkNewBadges();
@@ -1890,6 +1895,13 @@ async function act(a, id, el) {
     case 'bipReset': if (bipAbort) bipAbort.abort(); if (tts) try { tts.stop(); } catch (e) {} bipDraft = bipBase = ''; bipMsgs = []; bipBusy = false; app.dataset.v = ''; render(); break;
     case 'stPeriod': stPeriod = id; render(); break;
     case 'statSport': lf.sports = [id]; act('lib'); break;
+    case 'homeSport': { lf.sports = id ? [id] : [];
+      try { localStorage.setItem('depart.sports', JSON.stringify(lf.sports)); } catch (e) {}
+      app.querySelectorAll('.spx button').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === id));
+      const im = $('.hhero img'), d = $('#homeDyn');
+      if (im && im.getAttribute('src') !== heroImg()) im.src = heroImg();
+      if (d) d.innerHTML = homeDyn(); else { app.dataset.v = ''; render(); }
+      break; }
     case 'exSport': lf.sports = !id ? [] : lf.sports.includes(id) ? lf.sports.filter(x => x !== id) : [...lf.sports, id]; app.dataset.v = ''; render(); break;
     case 'placeMic': placeMic(); break;
     case 'libPage': libPage.n = +id; refreshLib(); $('#libRes').scrollIntoView({ block: 'start', behavior: 'smooth' }); break;
