@@ -1735,7 +1735,9 @@ function render() {
   else { app.innerHTML = view.name === 'community' ? communityView() : view.name === 'lib' ? libView() : view.name === 'stats' ? statsView() : view.name === 'share' ? shareView() : view.name === 'live' ? liveView() : listView(); if (view.name === 'lib' && exTab === 'map') bindMap(); }
   app.dataset.v = vk; render.vk = vk;
   if (sx) app.querySelectorAll('.spx,.rowscroll').forEach((e, i) => { if (sx[i]) e.scrollLeft = sx[i]; });
-  if (!sx) app.querySelectorAll('.spx [aria-pressed=true]').forEach(b => { b.parentNode.scrollLeft = b.offsetLeft; });  // activité retenue visible à l'arrivée
+  // activité retenue : la rangée glisse jusqu'à elle à l'arrivée sur l'accueil (refait pendant 2,5 s si la page se redessine)
+  if (!sx && vk === 'list') render.go = Date.now();
+  if (Date.now() - (render.go || 0) < 2500) setTimeout(() => { const b = app.querySelector('.spx [aria-pressed=true]'); if (b && b.dataset.id) b.parentNode.scrollTo({ left: b.offsetLeft, behavior: 'smooth' }); }, 400);
   app.querySelectorAll('.spx').forEach(spxUpd);
   if (view.name === 'rv') drawMap();
   if (view.name === 'live' && live && !live.done) liveMap();
