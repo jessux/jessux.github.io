@@ -103,13 +103,20 @@ button{cursor:pointer}
 .hsec{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 12px}.hsec h2{font:700 20px/1.2 Inter,sans-serif}
 .hsec button{flex:none;white-space:nowrap;border:0;background:none;color:var(--acc-ink);font:600 14px Inter,sans-serif;min-height:44px;padding:0 4px}
 .hsect{margin-bottom:20px}
-.rc{box-shadow:0 2px 12px rgba(15,25,20,.06);flex:0 0 236px;scroll-snap-align:start;display:flex;flex-direction:column;padding:0;overflow:hidden;text-align:left;cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:14px;color:inherit}
+.rc{box-shadow:0 2px 12px rgba(15,25,20,.06);flex:0 0 236px;scroll-snap-align:start;display:flex;flex-direction:column;padding:0;overflow:hidden;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;color:inherit}
+.rc{position:relative}.rco{position:absolute;inset:0;z-index:1;border:0;background:none;border-radius:inherit;cursor:pointer}
+.rc .lk{position:absolute;right:8px;top:8px;z-index:2;width:44px;height:44px;border-radius:22px;border:0;background:rgba(255,255,255,.92);color:var(--ink);display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.rc .lk[aria-pressed=true]{color:var(--acc)}.rc .lk[aria-pressed=true] svg{fill:currentColor}
 .rc .v{position:relative;aspect-ratio:16/9;background:var(--map)}.rc .v .tmap,.rc .v>svg{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto}
 .rc .sp{position:absolute;left:8px;top:8px;width:32px;height:32px;border-radius:16px;background:var(--acc);color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.25)}
 .rc .b{padding:10px 12px 12px;display:flex;flex-direction:column;gap:4px}
 .rc b{font:700 17px/1.25 Inter,sans-serif;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .rc .m{font:500 12px/1.4 Inter,sans-serif;color:var(--mute)}
 .rc.sk{cursor:default}.rc.sk .v,.rc.sk i{background:var(--soft)}.rc.sk i{display:block;height:12px;border-radius:6px;margin:4px 0}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,164px),1fr));gap:12px}.cgrid>.card{margin:0}
+.fs .t,.mp .t{display:flex;align-items:center;gap:6px;font:700 16px/1.25 Inter,sans-serif}.fs .t svg,.mp .t svg{color:var(--acc);flex:none}
+.mp{display:flex;flex-direction:column;gap:6px;width:100%;margin:0;text-align:left;cursor:pointer;background:var(--acc-soft);border-color:transparent;color:var(--ink)}
+.mp .n{font-size:14px}.mp .n b{font:800 28px/1 Inter,sans-serif;margin-right:4px}.mp .m{display:flex;align-items:center;gap:6px;font:600 13px Inter,sans-serif}.mp .m svg{color:var(--acc)}
 .cr{display:flex;gap:14px;align-items:center;padding:16px;margin-bottom:20px}.cr>svg{flex:none;border-radius:14px}
 .cr h2{font:700 17px/1.25 Inter,sans-serif}.cr p{margin:4px 0 12px;font-size:14px;color:var(--mute)}
 .note{font-size:13px;color:var(--mute);background:var(--soft);border-radius:12px;padding:10px 12px;margin:12px 0}
@@ -691,7 +698,7 @@ function routeFormView() {
 }
 
 /* ---------- Explorer ---------- */
-let lf = { q: '', off: false, sports: [], country: '', region: '', dept: '', dist: '', elev: '', diff: '', radius: '10', sort: 'pop' };
+let lf = { q: '', off: false, sports: (() => { try { return JSON.parse(localStorage.getItem('depart.sports')) || []; } catch (e) { return []; } })(), country: '', region: '', dept: '', dist: '', elev: '', diff: '', radius: '10', sort: 'pop' };
 let exTab = 'routes', here = (() => { try { return JSON.parse(localStorage.getItem('depart.here')); } catch (e) { return null; } })(), deptGeo = null, deptLoading = null, mapVB = null, mapSel = '';
 /** Position actuelle, précise ; la dernière connue sert si elle a moins de 2 min (avant : gardée indéfiniment, même d'un jour sur l'autre). */
 function myPos(force) {
@@ -1302,8 +1309,11 @@ const ICO = { course: '<circle cx="15" cy="4" r="2"/><path d="M7 10l4-3 3 2 2 3h
   trail: '<path d="m8 3 4 8 5-5 5 15H2L8 3z"/>', route: BIKE, gravel: BIKE, vtt: BIKE, cx: BIKE,
   all: '<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
   pin: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>', search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>', chev: '<path d="m9 6 6 6-6 6"/>', mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/>', mappin: '<path d="M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/>', people: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>', heart: '<path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z"/>' };
+  plus: '<path d="M12 5v14M5 12h14"/>', chev: '<path d="m9 6 6 6-6 6"/>', mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/>', mappin: '<path d="M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/>', people: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>', path: '<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>', up: '<path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/>', heart: '<path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z"/>' };
 const ico = (k, z = 24) => `<svg width="${z}" height="${z}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k] || ICO.all}</svg>`;
+// photo du bandeau selon l'activité cochée (une seule famille) ; ponytail: ajouter une famille = déposer sa photo et l'ajouter ici
+const HERO_IMG = { pied: 'hero.webp' };
+const heroImg = () => { const fam = [...new Set(lf.sports.map(k => (SPORTS.find(x => x[0] === k) || [])[2]))]; return (fam.length === 1 && HERO_IMG[fam[0]]) || 'hero.webp'; };
 // bandeau : photo hero.webp (générée avec Gemini pour Départ) par-dessus une illustration vectorielle de secours
 const HERO_SVG = `<svg viewBox="0 0 400 250" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs>
 <linearGradient id="hsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16262C"/><stop offset=".35" stop-color="#5A3B3A"/><stop offset=".62" stop-color="#E37A3E"/><stop offset=".8" stop-color="#FFC27A"/></linearGradient>
@@ -1326,20 +1336,21 @@ const MAP_SVG = `<svg width="96" height="96" viewBox="0 0 84 84" aria-hidden="tr
 
 function heroHeader() {
   const lv = hasProfile() && levelOf(me);
-  return `<section class="hhero" aria-label="Bienvenue">${HERO_SVG}<img src="hero.webp" alt="" fetchpriority="high" decoding="async" onerror="this.remove()"><div class="row"><div class="brand">Départ<i>.</i></div>${lv ? `<button class="lvbadge" data-act="openUser" data-id="${esc(me)}" aria-label="Statut ${esc(lv.n)} : voir mon profil"><span aria-hidden="true">${lv.e}</span>${esc(lv.n)}</button>` : ''}</div>
+  return `<section class="hhero" aria-label="Bienvenue">${HERO_SVG}<img src="${heroImg()}" alt="" fetchpriority="high" decoding="async" onerror="this.remove()"><div class="row"><div class="brand">Départ<i>.</i></div>${lv ? `<button class="lvbadge" data-act="openUser" data-id="${esc(me)}" aria-label="Statut ${esc(lv.n)} : voir mon profil"><span aria-hidden="true">${lv.e}</span>${esc(lv.n)}</button>` : ''}</div>
     <div><p class="hi">${hasProfile() ? 'Salut ' + esc(nm(me)) + ' 👋' : 'Salut !'}</p><h1>On part où aujourd'hui ?</h1><svg class="swoosh" width="120" height="12" viewBox="0 0 120 12" aria-hidden="true"><path d="M3 9C35 3 75 2 117 5" fill="none" stroke="var(--acc)" stroke-width="4" stroke-linecap="round"/></svg></div></section>`;
 }
 function activitySearchCard() {
-  const tiles = [...SPORTS.map(x => [x[0], x[1]]), ['', 'Toutes']].map(([k, l]) => `<button data-act="exSport" data-id="${k}" aria-pressed="${k ? lf.sports.includes(k) : !lf.sports.length}">${ico(k || 'all', 28)}<span>${esc(l)}</span></button>`).join('');
+  const tiles = [['', 'Toutes'], ...SPORTS.map(x => [x[0], x[1]])].map(([k, l]) => `<button data-act="exSport" data-id="${k}" aria-pressed="${k ? lf.sports.includes(k) : !lf.sports.length}">${ico(k || 'all', 28)}<span>${esc(l)}</span></button>`).join('');
   return `<div class="card hcard"><div class="spx" role="group" aria-label="Activités">${tiles}</div>
     <div class="hbtns"><button class="btn p" data-act="goNear">${ico('pin', 20)}Près de moi</button><button class="btn" data-act="goOut">${ico('search', 20)}Une ville</button></div></div>`;
 }
 const bipAssistantCard = () => `<button class="bipcard h" data-act="bip"><span class="ic" aria-hidden="true">💨</span><span style="flex:1"><b style="display:block;font:700 20px/1.15 Inter,sans-serif">Bip Bip</b><span style="display:flex;align-items:center;gap:6px;color:#D3DDD6;margin-top:2px;font-size:14px">Ton assistant sportif IA${dict ? ico('mic', 16) : ''}</span></span>${ico('chev', 26)}<svg class="deco" viewBox="0 0 240 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="bw" x1="0" x2="1"><stop offset="0" stop-color="#F04D18" stop-opacity="0"/><stop offset=".6" stop-color="#F04D18" stop-opacity=".55"/><stop offset="1" stop-color="#FF8A3D" stop-opacity=".9"/></linearGradient></defs><path d="M0 100C60 92 110 60 170 64S230 40 240 30V100z" fill="url(#bw)" opacity=".55"/><path d="M40 100C100 90 140 74 190 76S232 60 240 52" fill="none" stroke="#FF8A3D" stroke-width="2.5" opacity=".9"/><path d="M150 30l3 8 8 3-8 3-3 8-3-8-8-3 8-3zM176 18l2 4 4 2-4 2-2 4-2-4-4-2 4-2z" fill="#FFC857"/></svg></button>`;
 function homeRouteCard(r) {
-  const s = sportsOf(r)[0], e = elevOf(r), d = distTo(r), lk = likesOf(r.id).length;
-  return `<button class="rc" data-act="openRoute" data-id="${esc(r.id)}"><div class="v">${thumb(r, 4)}<span class="sp" title="${esc(sportLabel(s))}">${ico(s, 18)}</span></div>
+  const s = sportsOf(r)[0], e = elevOf(r), d = distTo(r), lk = likesOf(r.id).length, on = iLike(r.id);
+  return `<div class="rc"><button class="rco" data-act="openRoute" data-id="${esc(r.id)}" aria-label="Voir ${esc(r.name)}"></button><div class="v">${thumb(r, 4)}<span class="sp" title="${esc(sportLabel(s))}">${ico(s, 18)}</span></div>
+    <button class="lk" data-act="like" data-id="${esc(r.id)}" aria-pressed="${on}" aria-label="${on ? 'Retirer mon J\'aime' : 'J\'aime'} : ${esc(r.name)}">${ico('heart', 20)}</button>
     <div class="b"><b>${esc(r.name)}</b><span class="m">${esc(sportLabel(s))}${d != null ? ' · ' + kmAway(d) : ''}</span>
-    <span class="m" style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--ink)">${r.estimated ? '≈ ' : ''}${km(r.distance)}${e ? ' · ' + nf(e) + ' m D+' : ''}${lk ? `<span style="margin-left:auto;display:inline-flex;align-items:center;gap:3px;color:var(--mute)" aria-label="${lk} J'aime">${ico('heart', 14)}${lk}</span>` : ''}</span></div></button>`;
+    <span class="m" style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--ink)">${r.estimated ? '≈ ' : ''}${km(r.distance)}${e ? ' · ' + nf(e) + ' m D+' : ''}${lk ? `<span style="margin-left:auto;color:var(--mute)">${lk} J'aime</span>` : ''}</span></div></div>`;
 }
 function popularRoutesSection(R) {
   const title = !here ? 'À découvrir près de toi' : here.label === 'votre position' ? 'À découvrir près de toi' : `À découvrir autour ${/^[aeiouyàâéèêîôûh]/i.test(here.label) ? 'd\'' : 'de '}${esc(here.label)}`;
@@ -1354,7 +1365,12 @@ const createRouteCard = () => `<div class="card cr">${MAP_SVG}<div style="flex:1
 function communitySection(R) {
   const fol = me ? following(me) : [];
   const feed = R.filter(r => fol.includes(authorOf(r))).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 10);
-  return `<section class="hsect"><div class="hsec"><h2>${ico('people', 22)}Sportifs suivis</h2></div>${feed.length ? tileRow(feed) : `<div class="card" style="margin:0"><p class="small mute" style="margin:0 0 10px">${fol.length ? 'Tes sportifs suivis n\'ont pas encore publié de parcours' + (lf.sports.length ? ' pour ces activités' : '') + '.' : 'Suis des sportifs : leurs nouveaux parcours apparaîtront ici.'}</p><button class="btn sm" data-act="exPeople">Découvrir des sportifs ${ico('chev', 16)}</button></div>`}</section>`;
+  const mine = hasProfile() && loaded.routes ? routesOf(me) : [], kmT = mine.reduce((t, r) => t + (r.distance || 0), 0), dT = mine.reduce((t, r) => t + (elevOf(r) || 0), 0);
+  const mc = mine.length ? `<button class="card mp" data-act="openUser" data-id="${esc(me)}"><span class="row" style="justify-content:flex-start;gap:6px"><b class="t">${ico('path', 20)}Mes parcours</b><span style="margin-left:auto" aria-hidden="true">${ico('chev', 18)}</span></span>
+    <span class="n" title="Parcours que tu as publiés (pas des sorties faites)"><b>${nf(mine.length)}</b> parcours publié${mine.length > 1 ? 's' : ''}</span><span class="m">${ico('trail', 16)}${nf(Math.round(kmT))} km</span>${dT ? `<span class="m">${ico('up', 16)}${nf(dT)} m D+</span>` : ''}</button>` : '';
+  const fc = `<div class="card fs"><b class="t">${ico('people', 20)}Sportifs suivis</b><p class="small mute" style="margin:6px 0 10px">${fol.length ? 'Tes sportifs suivis n\'ont pas encore publié de parcours' + (lf.sports.length ? ' pour ces activités' : '') + '.' : 'Suis des sportifs : leurs nouveaux parcours apparaîtront ici.'}</p><button class="btn sm" data-act="exPeople">Découvrir des sportifs ${ico('chev', 16)}</button></div>`;
+  if (feed.length) return `<section class="hsect"><div class="hsec"><h2>${ico('people', 22)}Sportifs suivis</h2></div>${tileRow(feed)}${mc ? `<div style="margin-top:12px">${mc}</div>` : ''}</section>`;
+  return `<section class="hsect cgrid">${fc}${mc}</section>`;
 }
 function listView() {
   const R = routes.filter(sportOk);
@@ -1678,7 +1694,7 @@ function townResults() {
 /* ---------- rendu & navigation ---------- */
 let hist = [];
 function render() {
-  try { localStorage.setItem('depart.here', JSON.stringify(here)); } catch (e) {}
+  try { localStorage.setItem('depart.here', JSON.stringify(here)); localStorage.setItem('depart.sports', JSON.stringify(lf.sports)); } catch (e) {}
   if (here) osmLoad();
   // menus toujours en haut et toujours les mêmes : la page en cours est surlignée au lieu d'être masquée
   $('#homeBtn').hidden = $('#exBtn').hidden = false;
