@@ -314,7 +314,7 @@
     };
   }
 
-  /* ---------- Bip Bip local : compréhension par mots-clés, sans IA ---------- */
+  /* ---------- Koli local : compréhension par mots-clés, sans IA ---------- */
   const N = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[-'’]/g, ' ').replace(/\s+/g, ' ').trim();
   const pick = a => a[Math.floor(Math.random() * a.length)];
   const SP = [['cx', /cyclo ?cross/], ['vtt', /\bvtt\b|velo tout terrain|mountain bike/], ['gravel', /gravel/], ['trail', /\btrail/], ['rando', /\brando|randonnee/], ['marche', /\bmarche|balade|promenade|marcher/], ['course', /\bcourse a pied|\bcourir|running|footing|jogging|\brun\b|\bcourse\b/], ['route', /\bvelo|\broute\b|rouler|cyclo|\bbike|\bbicyclette/]];
@@ -355,7 +355,7 @@
   }
   const label = k => ({ course: 'course à pied', trail: 'trail', rando: 'randonnée', marche: 'marche', route: 'vélo de route', gravel: 'gravel', vtt: 'VTT', cx: 'cyclo-cross' })[k] || k;
   const dur = m => m >= 60 ? Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + String(Math.round(m % 60)).padStart(2, '0') : '') : Math.round(m) + ' min';
-  const HI = ['Bip Bip ! 💨', 'Bip Bip, me voilà !', 'Accroche ton dossard…', 'Chaussures lacées ? Bip Bip !', 'Hop hop hop !'];
+  const HI = ['Koli, me voilà !', 'Salut, c\'est Koli !', 'Accroche ton dossard…', 'Chaussures lacées ? On y va !', 'Hop hop hop !'];
   async function localBip(conv, { tools }) {
     const T = Object.fromEntries(tools.map(x => [x.name, x]));
     const last = conv[conv.length - 1].content.split('Première demande : ').pop();
@@ -387,7 +387,7 @@
     return { text: `${pick(HI)} Voilà ${r.parcours.length > 1 ? 'mes ' + r.parcours.length + ' idées' : 'mon idée'}${r.centre ? ' autour de ' + r.centre : ''}${widened} :\n${lines.join('\n')}\nDurées estimées avec des allures types. ${pick(['Le canapé peut attendre.', 'Les excuses, elles, restent à la maison.', 'Pense à la gourde !', 'Le coyote n\'a qu\'à bien se tenir.'])}\nPARCOURS: ${r.parcours.map(p => p.id).join(',')}` };
   }
 
-  /* ---------- Bip Bip IA : relais OpenRouter (window.BIP_URL), outils exécutés ici ; mots-clés si l'IA ne répond pas ---------- */
+  /* ---------- Koli IA : relais OpenRouter (window.BIP_URL), outils exécutés ici ; mots-clés si l'IA ne répond pas ---------- */
   async function aiBip(conv, opts) {
     const url = window.BIP_URL; if (!url) return localBip(conv, opts);
     const T = Object.fromEntries(opts.tools.map(x => [x.name, x]));
