@@ -789,6 +789,8 @@ function tile(r) {
     <span class="small mute">par ${esc(nm(authorOf(r)))}${likesOf(r.id).length ? ' · ♥ ' + likesOf(r.id).length : ''}</span></div></button>`;
 }
 const tileRow = L => `<div class="rowscroll">${L.map(tile).join('')}</div>`;
+// accueil : même carte que « À découvrir près de toi » (avec ou sans GPS)
+const homeRow = L => `<div class="rowscroll">${L.map(homeRouteCard).join('')}</div>`;
 function personCard(u) {
   const nR = nf(nRoutes(u)), nF = followers(u).length, p = pseudos[u] || {};
   return `<div class="card"><div class="row"><button class="av" data-act="openUser" data-id="${esc(u)}" style="border:0;cursor:pointer;background:none;padding:0;gap:12px;flex:1;text-align:left">${avatar(u, 44)}<span><b style="font-size:16px;display:block">${esc(nm(u))}</b>${lvlTag(u)} <span class="small mute">${nR} parcours · ${nF} abonné${nF > 1 ? 's' : ''}${(p.sports || []).length ? ' · ' + esc(p.sports.map(sportLabel).join(', ')) : ''}</span></span></button>${followBtn(u, true)}</div></div>`;
@@ -1543,7 +1545,7 @@ function communitySection(R) {
   const mc = !showMine ? '' : !mine.length ? `<button class="card mp" data-act="newRoute"><b class="t">${ico('path', 20)}Mes parcours</b><span class="n"><b>0</b> parcours publié</span><span class="m">${ico('plus', 16)}Publie ton premier parcours</span></button>` : `<button class="card mp" data-act="openUser" data-id="${esc(me)}"><span class="row" style="justify-content:flex-start;gap:6px"><b class="t">${ico('path', 20)}Mes parcours</b><span style="margin-left:auto" aria-hidden="true">${ico('chev', 18)}</span></span>
     <span class="n" title="Parcours que tu as publiés (pas des sorties faites)"><b>${nf(mine.length)}</b> parcours publié${mine.length > 1 ? 's' : ''}</span><span class="m">${ico('trail', 16)}${nf(Math.round(kmT))} km</span>${dT ? `<span class="m">${ico('up', 16)}${nf(dT)} m D+</span>` : ''}</button>`;
   const fc = `<div class="card fs"><b class="t">${ico('people', 20)}Sportifs suivis</b><p class="small mute" style="margin:6px 0 10px">${fol.length ? 'Tes sportifs suivis n\'ont pas encore publié de parcours' + (lf.sports.length ? ' pour ces activités' : '') + '.' : 'Suis des sportifs : leurs nouveaux parcours apparaîtront ici.'}</p><button class="btn sm" data-act="exPeople" style="font-weight:700">Découvrir des sportifs ${ico('chev', 16)}</button></div>`;
-  if (feed.length) return `<section class="hsect"><div class="hsec"><h2>${ico('people', 22)}Sportifs suivis</h2></div>${tileRow(feed)}${mc ? `<div style="margin-top:12px">${mc}</div>` : ''}</section>`;
+  if (feed.length) return `<section class="hsect"><div class="hsec"><h2>${ico('people', 22)}Sportifs suivis</h2></div>${homeRow(feed)}${mc ? `<div style="margin-top:12px">${mc}</div>` : ''}</section>`;
   return `<section class="hsect cgrid">${fc}${mc}</section>`;
 }
 function listView() {
@@ -1555,9 +1557,9 @@ function homeDyn() {
   const R = routes.filter(sportOk);
   let h = popularRoutesSection(R) + createRouteCard() + communitySection(R);
   const fresh = R.filter(r => !imp(r.createdBy)).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 10);  // OSM : import sans date, pas une nouveauté
-  if (fresh.length) h += `<section class="hsect"><div class="hsec"><h2>Nouveautés</h2></div>${tileRow(fresh)}</section>`;
+  if (fresh.length) h += `<section class="hsect"><div class="hsec"><h2>Nouveautés</h2></div>${homeRow(fresh)}</section>`;
   const off = R.filter(offOf).sort((a, b) => (offOf(a).date || '9').localeCompare(offOf(b).date || '9')).slice(0, 10);
-  if (off.length) h += `<section class="hsect"><div class="hsec"><h2>Parcours officiels</h2></div><p class="small mute" style="margin:-8px 0 10px">Pour reconnaître le tracé avant la course.</p>${tileRow(off)}</section>`;
+  if (off.length) h += `<section class="hsect"><div class="hsec"><h2>Parcours officiels</h2></div><p class="small mute" style="margin:-8px 0 10px">Pour reconnaître le tracé avant la course.</p>${homeRow(off)}</section>`;
   const fol = me ? following(me) : [], sugg = people().filter(u => u !== me && !fol.includes(u) && routesOf(u).length).sort((a, b) => followers(b).length - followers(a).length || routesOf(b).length - routesOf(a).length).slice(0, 4);
   if (sugg.length) h += `<section class="hsect"><div class="hsec"><h2>Créateurs à suivre</h2></div>${sugg.map(personCard).join('')}</section>`;
   h += `<button class="btn wide" data-act="community" style="margin-top:4px">📊 La communauté en chiffres</button>`;
