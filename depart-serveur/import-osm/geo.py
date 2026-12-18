@@ -2,6 +2,7 @@
 import json, math, sys, time, urllib.request, urllib.error
 
 REGION = {'11': 'Île-de-France', '24': 'Centre-Val de Loire', '27': 'Bourgogne-Franche-Comté', '28': 'Normandie', '32': 'Hauts-de-France', '44': 'Grand Est', '52': 'Pays de la Loire', '53': 'Bretagne', '75': 'Nouvelle-Aquitaine', '76': 'Occitanie', '84': 'Auvergne-Rhône-Alpes', '93': "Provence-Alpes-Côte d'Azur", '94': 'Corse'}
+WINTER = "Itinéraire d'hiver : renseignez-vous sur l'enneigement, l'ouverture et le risque d'avalanche avant de partir."
 COUNTRY = {'FR': 'France', 'BE': 'Belgique', 'CH': 'Suisse', 'LU': 'Luxembourg', 'MC': 'Monaco', 'AD': 'Andorre'}
 
 def hav(a, b):
@@ -130,8 +131,9 @@ def alti(P, tries=12, timeout=60):
     req = urllib.request.Request('https://data.geopf.fr/altimetrie/1.0/calcul/alti/rest/elevation.json', data=body,
                                  headers={'User-Agent': 'depart-route-import/1.0', 'Content-Type': 'application/json'})
     for i in range(tries):
-        try: return [z for z in json.load(urllib.request.urlopen(req, timeout=timeout))['elevations'] if z > -1000]
+        try: return [z for z in json.load(urllib.request.urlopen(req, timeout=timeout))['elevations'] if z > -20]  # IGN : valeurs aberrantes (-99999, mais aussi -847 en plein Aubrac)
         except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError) as e:
+            if getattr(e, 'code', 0) in (401, 403): break  # service fermé : insister ne sert à rien
             if getattr(e, 'code', 0) != 429: print('IGN', e, 'nouvel essai', flush=True)
             time.sleep(2 + 3 * i)
     raise SystemExit('IGN indisponible')

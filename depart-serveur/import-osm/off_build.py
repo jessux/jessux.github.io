@@ -3,12 +3,12 @@ Chaque parcours garde sa source (producteur, jeu de données, licence) pour l'at
 Usage (dans /opt/depart-off) : python3 off_build.py towns.json"""
 import json, glob, hashlib, html, math, os, re, sys
 from concurrent.futures import ThreadPoolExecutor
-from geo import hav, length, ordered, trail, dp, thin, gain, alti, locate
+from geo import WINTER, hav, length, ordered, trail, dp, thin, gain, alti, locate
 
 towns_p = sys.argv[1] if len(sys.argv) > 1 else 'towns.json'
 LIC = {'lov2': 'Licence Ouverte 2.0', 'fr-lo': 'Licence Ouverte', 'odc-odbl': 'ODbL', 'cc-by': 'CC BY'}
-MINKM = {'route': 8, 'vtt': 5}
-MAXKM = {'route': 150, 'vtt': 120}  # au-delà : plusieurs jours
+MINKM = {'route': 8, 'gravel': 8, 'vtt': 5}
+MAXKM = {'route': 150, 'gravel': 150, 'vtt': 120}  # au-delà : plusieurs jours
 NAME = ['nom_itineraire', 'nomcyclo', 'nom_itiner', 'nom_circui', 'Nom boucle', 'nom_itin', 'nomoffre', 'name_fr', 'g_nom_iti', 'cpdipr_circuit_nom', 'nom_complet', 'nom_parcours', 'designatio', 'NOM_BOUCLE', 'libelle', 'title',
         'parcours', 'name', 'Name', 'nom', 'NOM', 'Nom', 'NOM_CIRCUI', 'nom_circuit', 'NOM_ITI', 'nom_iti', 'NOM_SENTIE', 'nom_sentier', 'intitule', 'titre']
 PRAT = ['pratique', 'practice', 'cpdipr_pratique_circuit', 'g_usage', 'd_type', 'nom_activite', 'vocation', 'nature', 'type_pratique', 'PRATIQUE', 'activite', 'typ']
@@ -16,7 +16,7 @@ DESC = ['presentation_courte', 'descriptifsynthetique', 'presentati', 'Descripti
 ELEV = ['denivele_positif', 'deniv_posi', 'Dénivelé', 'deniv_num', 'DENIVELE', 'denivele', 'denivele_parcours', 'slope', 'DENIV_POS']
 URL = ['url', 'lien_url', 'lien_web', 'url_fiche', 'site_ot', 'LIEN', 'lien', 'fiche', 'GPX', 'gpx']
 DEP = ['depart', 'Départ', 'departure', 'g_pt_dep', 'd_depart', 'depart_libelle', 'parking_depart', 'DEPART', 'depart_arr']
-NOT = re.compile(r'[ée]questre|cheval|nautique|cano[ëe]|kayak|ski|raquette|moto|4x4|quad|accessible pmr seul', re.I)
+NOT = re.compile(r'[ée]questre|cheval|nautique|cano[ëe]|kayak|ski|snow|nordique|alpinisme|vertical|sublimes routes|[ée]quitation|moto|4x4|quad|accessible pmr seul', re.I)
 
 def field(p, keys):
     for k in keys:
@@ -26,9 +26,12 @@ def field(p, keys):
 
 def sports_of(prat, default, name):
     t = (prat + ' ' + name).lower()
-    if NOT.search(prat): return None
+    if re.search(r'raquette', prat, re.I): return ['raquettes']
+    if re.search(r'ski de fond|ski nordique', prat, re.I): return ['skifond']
+    if re.search(r'marche nordique', prat, re.I): return ['nordique', 'marche']
+    if NOT.search(prat): return None  # « Nordique » seul (Vercors) = ski de randonnée nordique hors piste
     if 'trail' in t: return ['trail', 'course']
-    if re.search(r'\bvtt\b|v\.t\.t|mountain', t): return ['vtt']
+    if re.search(r'\bvtt(ae)?\b|v\.t\.t|mountain', t): return ['vtt']
     if re.search(r'gravel', t): return ['gravel', 'route']
     if re.search(r'v[ée]lo|cyclo|cyclable|bicycl', t): return ['route']
     if re.search(r'course|running|urban trail', t): return ['course']
@@ -44,9 +47,15 @@ def elev_num(v):
     return n if 0 < n < 6000 else 0
 
 assert sports_of('Pédestre', 'mix', 'x') == ['rando', 'trail'] and sports_of('VTT', 'rando', '') == ['vtt'] and sports_of('Equestre', 'rando', '') is None
+assert sports_of('Raquette', 'rando', 'Le lac à pied') == ['raquettes'] and sports_of('VTTAE', 'rando', '') == ['vtt'] and sports_of('Gravel', 'rando', '')[0] == 'gravel'
+assert all(sports_of(p, 'rando', 'x') is None for p in ('Nordique', 'Snow trail', 'Alpinisme', 'Ski alpin', 'Équitation'))
 assert elev_num('-3720m +3719m (0.0)') == 3719 and elev_num('450 m') == 450 and elev_num('') == 0
 
 S = json.load(open('sources.json', encoding='utf-8'))
+if os.path.exists('sources_geotrek.json'): S += json.load(open('sources_geotrek.json', encoding='utf-8'))  # geotrek_fetch.py
+for s in S:
+    if s['license'] not in LIC: print(s['key'], 'ignoré : licence à obtenir auprès de', s['org'])
+S = [s for s in S if s['license'] in LIC]
 prev = {}
 cache = json.load(open('alti.json')) if os.path.exists('alti.json') else {}  # D+ IGN déjà calculés, sauvés au fil de l'eau
 for f in glob.glob('off/*.json'):
@@ -98,17 +107,18 @@ for s in S:
         elev = elev_num(field(p, ELEV)); ign = not elev
         if ign: elev = cache.get(rid) or (prev.get(rid) or {}).get('elev') or 0
         if ign and not elev: todo.append((rid, thin(line, 600)))
-        url, dep, desc = field(p, URL), clean(field(p, DESC)), clean(field(p, DEP))
+        url, desc, dep = field(p, URL), clean(field(p, DESC)), clean(field(p, DEP))
         org = s['org'] or clean(field(p, ['producteur', 'structure', 'referent'])) or 'Collectivité'
         bits = [desc[:1000] + ('…' if len(desc) > 1000 else '')]
         if dep and dep.lower() not in desc.lower(): bits.append(f'Départ : {dep}.')
         if url.startswith('http'): bits.append(f'Fiche : {url}')
+        if sp[0] in ('raquettes', 'skifond'): bits.append(WINTER)
         bits.append(f"Source : {org}, « {s['title']} » ({LIC[s['license']]}). Vérifiez le balisage sur place.")
         res[rid] = {'name': name[:120], 'sport': sp[0], 'sports': sp, 'track': ';'.join(f'{q[0]:.5f},{q[1]:.5f}' for q in pts),
                     'distance': round(km, 1), 'elev': elev, 'notes': ' '.join(b for b in bits if b), 'waypoints': [],
                     'loop': hav(line[0], line[-1]) < 0.3, 'estimated': False, 'off': None, **locate(*line[0], towns_p),
                     'proposedBy': '', 'createdBy': 'officiel', 'createdAt': 1, 'updatedAt': 1,
-                    'src': {'n': org, 't': s['title'], 'l': LIC[s['license']], 'u': f"https://www.data.gouv.fr/datasets/{s['id']}/", 'ign': ign}}
+                    'src': {'n': org, 't': s['title'], 'l': LIC[s['license']], 'u': s.get('page') or f"https://www.data.gouv.fr/datasets/{s['id']}/", 'ign': ign}}
     print(s['key'], len(res) - n0, 'parcours', '|', s['title'][:70], flush=True)
 
 def elev_of(job):
