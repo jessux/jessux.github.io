@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Réunions : vos réunions restent sur votre PC</title>
+<meta name="claude:search" content="Page de présentation d'un logiciel Windows qui enregistre, transcrit en français et résume les réunions sur le PC, sans envoyer le son en ligne. On y voit une maquette de l'application, ses atouts, un comparatif avec les outils du marché, les limites et le téléchargement. Site vitrine, landing page de logiciel.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--fond:light-dark(#fff,#0d1716);--encre:light-dark(#122321,#e2eeec);--doux:light-dark(#4b5f5c,#9fb4b0);--vif:#0f766e;--profond:#0b3f3b;--pale:light-dark(#e6f2f0,#14302d);--trait:light-dark(#d3e2df,#284340);--rouge:#d6402e;--app:light-dark(#fff,#16211f);--appfond:light-dark(#eef2f3,#101917)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--fond);color:var(--encre);font:17px/1.6 "Hanken Grotesk","Segoe UI",system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(36px,5.2vw,58px);line-height:1.05;font-weight:700;letter-spacing:-.02em}
+h2{font-size:clamp(30px,3.6vw,44px);line-height:1.08;font-weight:700;letter-spacing:-.015em;max-width:22ch}
+h3{font-size:20px;line-height:1.25;font-weight:600}
+.band{padding-block:clamp(48px,7vw,104px);padding-inline:max(5vw,16px)}
+.in{max-width:1200px;margin-inline:auto}
+.intro{max-width:62ch;color:var(--doux);margin-top:14px;font-size:18px}
+/* en-tete et ouverture */
+header{background:var(--profond);color:#fff;position:sticky;top:0;z-index:5}
+header .in{display:flex;align-items:center;gap:24px;padding:14px max(5vw,16px);max-width:none}
+.marque{display:flex;align-items:center;gap:10px;font-weight:700;font-size:19px;text-decoration:none;margin-right:auto}
+header nav{display:flex;gap:22px;flex-wrap:wrap}
+header nav a{text-decoration:none;opacity:.85;font-size:15.5px}
+header nav a:hover{opacity:1;text-decoration:underline}
+.ouverture{background:var(--profond);color:#fff;padding-top:clamp(28px,4vw,56px);overflow:hidden}
+.ouverture .in{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,4vw,64px);align-items:center}
+.ouverture p.intro{color:#cfe6e2}
+.boutons{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}
+.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 22px;border-radius:10px;font-weight:600;text-decoration:none;border:2px solid transparent}
+.btn.plein{background:#fff;color:var(--profond)}
+.btn.ligne{border-color:#ffffff66;color:#fff}
+.btn:hover{filter:brightness(.95)}
+:focus-visible{outline:3px solid #7fd8cc;outline-offset:3px}
+.petit{font-size:14px}
+.ouverture .petit{color:#a9cbc5;margin-top:14px}
+/* maquette de l'application */
+.fenetre{background:var(--appfond);border-radius:14px 14px 0 0;box-shadow:0 30px 80px #0007;overflow:hidden;font:13px/1.45 "Segoe UI",system-ui,sans-serif;color:light-dark(#14232b,#e4ecee);align-self:end;margin-bottom:-1px}
+.barre{background:light-dark(#d9e6ef,#22302d);padding:8px 12px;font-size:12px;display:flex;align-items:center;gap:8px}
+.barre i{width:14px;height:14px;border-radius:4px;background:var(--vif)}
+.ecran{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr);min-height:400px}
+.cote{border-right:1px solid light-dark(#d5dde0,#2c3b42);padding:12px 8px;display:grid;align-content:start;gap:6px}
+.cote .nouv{background:var(--vif);color:#fff;border-radius:7px;text-align:center;padding:7px;font-weight:600}
+.cote .cherche{border:1px solid light-dark(#d5dde0,#2c3b42);background:var(--app);border-radius:7px;padding:6px 8px}
+.cote .mois{font-size:11px;color:light-dark(#586a73,#9aabb2);font-weight:600;padding:6px 4px 0}
+.cote .it{padding:6px 8px;border-radius:8px}
+.cote .it b{display:block;font-weight:600}
+.cote .it span{font-size:11px;color:light-dark(#586a73,#9aabb2)}
+.cote .it.ici{background:var(--app);box-shadow:inset 3px 0 var(--vif)}
+.cote mark,.fiche mark{background:light-dark(#ffe08a,#75590a);color:inherit;border-radius:3px}
+.fiche{padding:16px 20px 0;display:flex;flex-direction:column}
+.fiche h4{margin:0;font-size:18px}
+.fiche .date{color:light-dark(#586a73,#9aabb2);font-size:12px}
+.onglets{display:flex;gap:16px;border-bottom:1px solid light-dark(#d5dde0,#2c3b42);margin:12px 0 6px}
+.onglets span{padding:6px 0;color:light-dark(#586a73,#9aabb2)}
+.onglets .on{color:inherit;font-weight:600;border-bottom:3px solid var(--vif)}
+.qui{font-weight:700;margin-top:9px}
+.l{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;padding:2px 4px;border-radius:6px}
+.l em{font-style:normal;color:light-dark(#586a73,#9aabb2);font-size:11.5px;line-height:1.9}
+.l.joue{background:light-dark(#d9efec,#1d3b3a)}
+.lect{margin-top:auto;border-top:1px solid light-dark(#d5dde0,#2c3b42);margin-inline:-20px;padding:9px 14px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--app)}
+.lect b{background:var(--vif);color:#fff;border-radius:7px;padding:5px 10px;font-weight:600}
+.frise{height:16px;border-radius:4px;background:light-dark(#eef2f3,#101917);position:relative;overflow:hidden}
+.frise span{position:absolute;top:3px;bottom:3px}
+.frise u{position:absolute;top:0;bottom:0;width:2px;background:currentColor}
+/* atouts */
+.atouts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:clamp(20px,3vw,40px);margin-top:44px}
+.atouts div{border-top:3px solid var(--vif);padding-top:18px}
+.atouts p{color:var(--doux);margin-top:8px}
+.chiffre{font-size:44px;font-weight:700;color:var(--vif);line-height:1;margin-bottom:12px;letter-spacing:-.02em}
+/* etapes */
+.vert{background:var(--pale)}
+.etapes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:20px;margin-top:40px;counter-reset:e;list-style:none;padding:0}
+.etapes li{background:var(--fond);border-radius:14px;padding:24px;counter-increment:e}
+.etapes li::before{content:counter(e);display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--vif);color:#fff;font-weight:700;margin-bottom:14px}
+.etapes p{color:var(--doux);margin-top:6px}
+/* comparatif */
+.scroll{overflow-x:auto;margin-top:36px;border:1px solid var(--trait);border-radius:14px}
+table{border-collapse:collapse;width:100%;font-size:15.5px}
+th,td{padding:13px 16px;text-align:left;border-bottom:1px solid var(--trait);vertical-align:top}
+thead th{font-size:14px;color:var(--doux);font-weight:600;background:var(--pale)}
+tbody th{font-weight:600;white-space:nowrap}
+tr:last-child>*{border-bottom:0}
+tr.nous{background:var(--pale)}
+tr.nous th{color:var(--vif)}
+.oui{color:var(--vif);font-weight:600}.non{color:var(--rouge)}
+.note{color:var(--doux);font-size:14px;margin-top:12px}
+/* confidentialite et limites */
+.deux{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:clamp(28px,5vw,72px);margin-top:36px}
+ul.liste{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:12px}
+ul.liste li{padding-left:28px;position:relative}
+ul.liste li::before{content:"";position:absolute;left:0;top:.5em;width:12px;height:12px;border-radius:3px;background:var(--vif)}
+ul.limites li::before{background:var(--rouge)}
+/* telechargement */
+.final{background:var(--vif);color:#fff}
+.final .in{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:28px;align-items:center}
+.final p{color:#d6f0ec;margin-top:12px;max-width:60ch}
+.final .btn.plein{color:var(--vif)}
+footer{background:var(--profond);color:#b9d4cf;font-size:14px}
+footer .in{display:grid;gap:8px}
+@media(max-width:860px){.ouverture .in,.final .in{grid-template-columns:minmax(0,1fr)}header nav{display:none}}
+@media(max-width:520px){.ecran{grid-template-columns:minmax(0,1fr)}.cote{display:none}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td,.stack tbody th{display:flow-root;border:0;padding:3px 12px;padding-inline-start:9em;text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:8.5em;margin-inline-start:-9em;color:var(--doux)}.stack tbody th{padding-inline-start:12px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header><div class="in">
+  <a class="marque" href="#haut"><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0f766e"/><path d="M8 13v6M13 9v14M18 12v8M23 14v4" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>Réunions</a>
+  <nav aria-label="Sections"><a href="#atouts">Atouts</a><a href="#comparatif">Comparatif</a><a href="#confidentialite">Confidentialité</a><a href="#telecharger">Télécharger</a></nav>
+</div></header>
+
+<section class="band ouverture" id="haut">
+  <div class="in">
+    <div>
+      <h1>Vos réunions restent sur votre PC.</h1>
+      <p class="intro">Réunions enregistre vos appels Teams, les transcrit en français en séparant les voix, et vous permet de tout retrouver. Le son n'est jamais envoyé en ligne, même sur un PC ordinaire.</p>
+      <div class="boutons"><a class="btn plein" href="#telecharger">Télécharger pour Windows</a><a class="btn ligne" href="#comparatif">Comparer</a></div>
+      <p class="petit">Gratuit · Windows 10 et 11 · 8 Go de mémoire suffisent, sans carte graphique</p>
+    </div>
+    <div class="fenetre" role="img" aria-label="Écran de l'application : la liste des réunions avec une recherche, et la transcription d'une réunion avec les noms des personnes et un lecteur audio">
+      <div class="barre"><i></i>Réunions</div>
+      <div class="ecran">
+        <div class="cote">
+          <div class="nouv">Nouvelle réunion</div>
+          <div class="cherche">devis</div>
+          <div class="mois">Décembre 2026</div>
+          <div class="it ici"><b>Déménagement des bureaux</b><span>ven. 18, 14:30 · 9 min</span></div>
+          <div class="it"><b>Point hebdomadaire</b><span>ven. 11, 09:02 · 24 min</span></div>
+          <div class="mois">Novembre 2026</div>
+          <div class="it"><b>Budget 2027</b><span>jeu. 27, 16:00 · 45 min</span></div>
+          <div class="it"><b>Entretien fournisseur</b><span>mar. 18, 10:15 · 32 min</span></div>
+        </div>
+        <div class="fiche">
+          <h4>Déménagement des bureaux</h4>
+          <div class="date">vendredi 18 décembre 2026, 14:30 · 9 min</div>
+          <div class="onglets"><span>Résumé</span><span class="on">Transcription</span></div>
+          <div id="lignes"></div>
+          <div class="lect"><b>Pause</b><div class="frise" id="frise"></div><span>01:12 / 09:10</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="atouts">
+  <div class="in">
+    <h2>Pensé pour ceux qui ne peuvent pas tout envoyer en ligne</h2>
+    <p class="intro">Les assistants de réunion du marché envoient votre réunion sur leurs serveurs, ou demandent un ordinateur puissant pour rester en local. Réunions fait tout sur la machine que vous avez déjà.</p>
+    <div class="atouts">
+      <div><div class="chiffre">0</div><h3>Envoi du son en ligne</h3><p>L'enregistrement, la transcription et la séparation des voix tournent sur le processeur du PC. Aucun compte à créer, aucun robot qui rejoint l'appel.</p></div>
+      <div><div class="chiffre">8 Go</div><h3>De mémoire suffisent</h3><p>Les modèles ont été choisis pour un PC portable ordinaire, sans carte graphique. Une heure de réunion se transcrit en une vingtaine de minutes environ, selon le PC.</p></div>
+      <div><div class="chiffre">FR</div><h3>Choisi pour le français</h3><p>Plusieurs modèles ont été comparés sur des enregistrements français réels. Le plus juste passe en premier, un second prend le relais quand le son est difficile.</p></div>
+      <div><div class="chiffre">0 €</div><h3>Sans abonnement</h3><p>Pas de minutes comptées, pas de forfait mensuel. Le résumé en ligne, si vous le choisissez, coûte quelques centimes par réunion chez le fournisseur.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band vert">
+  <div class="in">
+    <h2>De l'appel au compte rendu, en quatre gestes</h2>
+    <ol class="etapes">
+      <li><h3>Enregistrer</h3><p>Choisissez votre micro et votre casque, puis « Enregistrer ». Votre voix et celle des autres sont gardées sur deux pistes.</p></li>
+      <li><h3>Transcrire</h3><p>À l'arrêt, le texte arrive, découpé par personne. Les fichiers de téléphone ou d'un boîtier OneMira s'ouvrent aussi.</p></li>
+      <li><h3>Corriger</h3><p>Remplacez « Personne 1 » par un vrai nom, corrigez un mot, réécoutez n'importe quel passage d'un clic.</p></li>
+      <li><h3>Retrouver</h3><p>Une recherche fouille toutes les transcriptions et tous les résumés, sans se soucier des accents, et ouvre la réunion au bon endroit.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="band" id="comparatif">
+  <div class="in">
+    <h2>Ce qui change par rapport aux autres outils</h2>
+    <p class="intro">Les autres outils ont souvent plus de fonctions : intégrations, travail en équipe, application Mac. Réunions fait un choix différent : le son reste chez vous, sur un PC ordinaire, sans abonnement.</p>
+    <div class="scroll">
+      <table class="stack">
+        <thead><tr><th>Outil</th><th>Où va la réunion</th><th>Coût</th><th>Robot dans l'appel</th><th>Voix séparées</th></tr></thead>
+        <tbody id="comp"></tbody>
+      </table>
+    </div>
+    <p class="note">Relevé en décembre 2026 sur les sites des éditeurs et dans des comparatifs publiés. Les prix varient selon le pays et changent souvent : vérifiez-les chez chaque éditeur.</p>
+  </div>
+</section>
+
+<section class="band vert" id="confidentialite">
+  <div class="in">
+    <h2>Ce qui sort de votre PC, et ce qui n'en sort jamais</h2>
+    <div class="deux">
+      <div>
+        <h3>Garanti par la conception</h3>
+        <ul class="liste">
+          <li>Le son ne quitte jamais le PC, ni pour la transcription ni pour la séparation des voix.</li>
+          <li>Les réunions sont de simples fichiers dans Documents\Reunions : vous pouvez les sauvegarder, les déplacer ou les effacer.</li>
+          <li>L'écran n'est accessible que depuis ce PC, protégé par une clé tirée au hasard à chaque lancement.</li>
+          <li>Le résumé est local par défaut. Le résumé en ligne est un choix explicite : seul le texte part, uniquement vers des fournisseurs sans conservation des données, et votre clé est chiffrée par Windows.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Les limites, honnêtement</h3>
+        <ul class="liste limites">
+          <li>Avec un micro éloigné ou un son faible, le texte contient beaucoup d'erreurs et les personnes peuvent être confondues.</li>
+          <li>Le résumé local sur un PC de 8 Go reste sommaire. Le résumé en ligne est nettement meilleur.</li>
+          <li>Windows uniquement, et un poste à la fois : pas de partage en équipe.</li>
+          <li>Version d'essai : relisez toujours les noms, dates et chiffres avant de diffuser un compte rendu.</li>
+          <li>Prévenez les participants et obtenez leur accord avant d'enregistrer.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band final" id="telecharger">
+  <div class="in">
+    <div>
+      <h2>Essayez-le sur votre prochaine réunion</h2>
+      <p>Un installateur pour Windows 10 et 11, d'environ 700 Mo, sans droits administrateur. Windows peut afficher un avertissement car le programme n'est pas encore signé.</p>
+    </div>
+    <div class="boutons" style="margin-top:0"><a class="btn plein" href="https://github.com/jessux/reunions-locales/releases">Télécharger la version d'essai</a></div>
+  </div>
+</section>
+
+<footer class="band" style="padding-block:32px">
+  <div class="in">
+    <p>Réunions · transcription avec sherpa-onnx et les modèles NVIDIA Parakeet et Canary (CC BY 4.0), séparation des voix avec pyannote (MIT) et TitaNet (CC BY 4.0), lecture audio avec FFmpeg.</p>
+    <p>Version d'essai. Le téléchargement est réservé aux personnes invitées pour le moment.</p>
+  </div>
+</footer>
+
+<script>
+{
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+  // contenu d'exemple de la maquette
+  const lignes = [
+    ["Claire", "#b4500b", [["00:00", "Bonjour à tous. On commence par le budget du déménagement."]]],
+    ["Marc", "#3f55c6", [["00:09", "Le <mark>devis</mark> du transporteur est arrivé hier : 4 500 euros, assurance comprise.", 1], ["00:18", "Il prend aussi en charge les archives."]]],
+    ["Moi", "#0f766e", [["00:27", "D'accord. On valide pour le 12 février, si l'électricien a fini."], ["00:36", "Claire, tu peux relire la lettre aux clients jeudi ?"]]],
+  ];
+  document.getElementById("lignes").innerHTML = lignes.map(([qui, c, ls]) =>
+    `<div class="qui" style="color:${c}">${esc(qui)}</div>` + ls.map(([t, x, j]) => `<div class="l${j ? " joue" : ""}"><em>${t}</em><span>${x}</span></div>`).join("")).join("");
+  const coul = ["#0f766e", "#b4500b", "#3f55c6", "#0f766e", "#b4500b", "#3f55c6", "#b4500b", "#0f766e", "#3f55c6", "#0f766e", "#b4500b", "#3f55c6", "#0f766e", "#b4500b"];
+  document.getElementById("frise").innerHTML = coul.map((c, i) => `<span style="left:${i * 7 + 1}%;width:${4 + (i * 37) % 3}%;background:${c}"></span>`).join("") + `<u style="left:13%"></u>`;
+
+  const outils = [
+    ["Réunions", "Sur le PC", "Gratuit", "Non", "Oui, gratuit", 1],
+    ["OneMira C1", "Sur le PC", "Boîtier d'environ 85 à 140 €", "Non", "Oui"],
+    ["Meetily", "Sur le PC", "Gratuit, ou 10 $ par mois", "Non", "Dans l'offre payante"],
+    ["Plaud", "En ligne", "Boîtier 159 à 189 $, puis jusqu'à 240 $ par an", "Non", "Oui"],
+    ["Otter, Fireflies", "En ligne, aux États-Unis", "0 à 30 $ par mois", "Oui", "Oui"],
+    ["Noota, Leexi", "En ligne, en Europe", "12 à 39 € par mois", "Selon l'outil", "Oui"],
+    ["Teams Premium", "Chez Microsoft", "Environ 9 € par mois et par personne", "Non", "Oui"],
+  ];
+  // en vert : ce qui protege la reunion ou le budget
+  const marque = v => /^(Sur le PC|Gratuit|Non|Oui, gratuit)$/.test(v) ? `<span class="oui">${esc(v)}</span>` : esc(v);
+  document.getElementById("comp").innerHTML = outils.map(([n, ou, cout, robot, voix, nous]) =>
+    `<tr${nous ? ' class="nous"' : ""}><th scope="row">${esc(n)}</th><td>${marque(ou)}</td><td>${marque(cout)}</td><td>${robot === "Oui" ? '<span class="non">Oui</span>' : marque(robot)}</td><td>${marque(voix)}</td></tr>`).join("");
+}
+</script>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</body>
+</html>
