@@ -1618,6 +1618,7 @@ function routeView(rt) {
   ${offCard(rt)}
   <div class="kv"><div><b>${km(rt.distance).replace(' km', '')}<small> km</small></b><span>${rt.estimated ? 'environ' : 'distance'}</span></div><div><b id="rElev">${elevOf(rt) ? nf(elevOf(rt)) + '<small> m</small>' : '—'}</b><span>D+</span></div><div><b>${donesOf(rt.id)}</b><span>faits</span></div><div><b>${lk}</b><span>J'aime</span></div></div>
   ${srcLine(rt)}
+  ${['skifond', 'raquettes'].includes(rt.sport) ? `<p class="note" style="color:var(--ink)"><b>⚠️ Itinéraire d'hiver.</b> Avant de partir, renseignez-vous sur l'enneigement, l'ouverture et le risque d'avalanche.</p>` : ''}
   <button class="golive" data-act="liveGo" data-id="${esc(rt.id)}"><span aria-hidden="true">▶</span><span><b>J'y vais !</b><small>GPS en direct + coach Koli</small></span></button>
   <div class="acts">${rt.track ? `<button class="btn" data-act="gpxRoute" data-id="${esc(rt.id)}">⬇ GPX</button>` : ''}<button class="btn like" data-act="like" data-id="${esc(rt.id)}" aria-pressed="${iLike(rt.id)}">${iLike(rt.id) ? '♥' : '♡'} J'aime</button><button class="btn" data-act="share" data-id="r:${esc(rt.id)}">↗ Partager</button></div>
   ${rt.estimated && rt.waypoints && rt.waypoints.length ? `<div class="sec">Feuille de route</div><div class="card" style="padding:4px 16px">${roadBook(rt.waypoints, rt.loop)}</div>` : ''}
